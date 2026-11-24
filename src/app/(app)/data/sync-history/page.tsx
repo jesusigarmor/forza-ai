@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DataChips } from "@/components/data-table/data-chips";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Card, PageHeader, Tag, type TagTone } from "@/components/ui/primitives";
 import { formatDay, formatDuration } from "@/lib/format";
@@ -24,7 +25,7 @@ export default async function SyncHistoryPage({ searchParams }: { searchParams: 
 
   return (
     <>
-      <PageHeader trail={["Data", "Sync history"]} />
+      <PageHeader trail={["Data"]} nav={<DataChips current="sync" range="12w" />} />
       {total === 0 ? (
         <div className="mx-auto w-full max-w-[720px] px-6 py-10">
           <Card className="flex flex-col gap-2 p-6">

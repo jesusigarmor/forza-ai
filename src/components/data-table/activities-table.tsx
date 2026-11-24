@@ -1,8 +1,20 @@
 "use client";
 
-import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import {
+  ChartNoAxesColumn,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  Gauge,
+  Heart,
+  type LucideIcon,
+  Mountain,
+  Route,
+  Search,
+  Zap,
+} from "lucide-react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import {
   formatDay,
@@ -13,32 +25,23 @@ import {
   formatNumber,
   formatPace,
   type SportKey,
-  sportLabel,
   type Units,
 } from "@/lib/format";
-import { METRIC_HELP } from "@/lib/metric-help";
 import {
   ACTIVITY_COLUMNS,
+  ACTIVITY_SORTS,
   type ActivityQuery,
   type ActivityRowView,
-  type ActivitySort,
-  DATE_RANGES,
   type GroupSummary,
   PAGE_SIZE,
 } from "@/lib/tables/activities";
-import { InfoTip } from "../ui/info-tip";
-import { Tag, type TagTone } from "../ui/primitives";
-import { Select } from "../ui/select";
+import { PageHeader, type TagTone } from "../ui/primitives";
+import { SportIcon } from "../ui/sport-icon";
 import { DisplayMenu, type DisplayPrefs } from "./display-menu";
+import { GroupRow, useCollapsedGroups } from "./group-row";
+import { PlainProperty, PropertyChip, rowHeightClass } from "./list-parts";
 import { useUrlState } from "./use-url-state";
 
-const SPORTS: SportKey[] = ["run", "bike", "swim", "strength", "other"];
-const RANGE_LABEL: Record<(typeof DATE_RANGES)[number], string> = {
-  "4w": "Last 4 weeks",
-  "12w": "Last 12 weeks",
-  "1y": "Last year",
-  all: "All time",
-};
 export const sportTone: Record<SportKey, TagTone> = {
   run: "run",
   bike: "bike",
@@ -47,24 +50,77 @@ export const sportTone: Record<SportKey, TagTone> = {
   other: "neutral",
 };
 
-// Static class names so Tailwind generates them.
-const sportDot: Record<SportKey, string> = {
-  run: "bg-run",
-  bike: "bg-bike",
-  swim: "bg-swim",
-  strength: "bg-strength",
-  other: "bg-subtle",
+/** Page header content; the table adds its filters on the same row. */
+export type TableHeader = { trail: string[]; nav?: React.ReactNode; filters?: React.ReactNode };
+
+const SORT_LABEL: Record<(typeof ACTIVITY_SORTS)[number], string> = {
+  date: "Date",
+  distance: "Distance",
+  duration: "Time",
+  hr: "Avg HR",
+  load: "Load",
 };
 
-const sortable: Partial<Record<string, ActivitySort>> = {
-  date: "date",
-  distance: "distance",
-  duration: "duration",
-  hr: "hr",
-  load: "load",
+/** Each property: where it builds (left of the name or right side), how it looks and its slot width. */
+type Property = {
+  key: string;
+  side: "left" | "right";
+  label: string;
+  icon?: LucideIcon;
+  width: number;
+  plain?: boolean;
+  value: (r: ActivityRowView, units: Units) => ReactNode;
 };
+
+const PROPERTIES: Property[] = [
+  { key: "date", side: "left", label: "Date", plain: true, width: 84, value: (r) => formatDay(r.localDate) },
+  {
+    key: "distance",
+    side: "right",
+    label: "Distance",
+    icon: Route,
+    width: 104,
+    value: (r, u) => (r.sport === "strength" ? null : formatDistance(r.distanceM, u, r.sport)),
+  },
+  { key: "duration", side: "right", label: "Time", icon: Clock, width: 92, value: (r) => formatDuration(r.durationS) },
+  {
+    key: "pace",
+    side: "right",
+    label: "Pace / speed",
+    icon: Gauge,
+    width: 112,
+    value: (r, u) => (r.sport === "strength" ? null : formatPace(r.sport, r.distanceM, r.movingS ?? r.durationS, u)),
+  },
+  { key: "hr", side: "right", label: "Avg HR", icon: Heart, width: 72, value: (r) => formatNumber(r.avgHr) },
+  {
+    key: "load",
+    side: "right",
+    label: "Load",
+    icon: ChartNoAxesColumn,
+    width: 72,
+    value: (r) => formatNumber(r.trainingLoad),
+  },
+  {
+    key: "te",
+    side: "right",
+    label: "Training effect",
+    icon: Zap,
+    width: 96,
+    value: (r) => (r.aerobicTe == null ? null : `${formatNumber(r.aerobicTe, 1)} / ${formatNumber(r.anaerobicTe, 1)}`),
+  },
+  {
+    key: "elevation",
+    side: "right",
+    label: "Elevation",
+    icon: Mountain,
+    width: 88,
+    value: (r, u) => formatElevation(r.elevationGainM, u),
+  },
+  { key: "calories", side: "right", label: "Calories", icon: Flame, width: 84, value: (r) => formatNumber(r.calories) },
+];
 
 type Props = {
+  header: TableHeader;
   rows: ActivityRowView[];
   total: number;
   groups: GroupSummary[];
@@ -75,7 +131,8 @@ type Props = {
   onSavePrefs: (prefs: DisplayPrefs) => Promise<void>;
 };
 
-export function ActivitiesTable({ rows, total, groups, grouped, query, prefs, units, onSavePrefs }: Props) {
+/** Activities as a Linear-style list: date and name on the left, properties as chips on the right. */
+export function ActivitiesTable({ header, rows, total, groups, grouped, query, prefs, units, onSavePrefs }: Props) {
   const { update, pending } = useUrlState();
   const [search, setSearch] = useState(query.q);
 
@@ -85,92 +142,6 @@ export function ActivitiesTable({ rows, total, groups, grouped, query, prefs, un
     const t = setTimeout(() => update({ q: search }, { resetPage: true }), 300);
     return () => clearTimeout(t);
   }, [search, query.q, update]);
-
-  const columns = useMemo<ColumnDef<ActivityRowView>[]>(
-    () => [
-      {
-        id: "activity",
-        header: "Activity",
-        cell: ({ row }) => (
-          <span className="flex min-w-0 items-center gap-2.5">
-            <Tag tone={sportTone[row.original.sport]}>{sportLabel[row.original.sport]}</Tag>
-            <span className="truncate">{row.original.name ?? "Untitled"}</span>
-          </span>
-        ),
-      },
-      {
-        id: "date",
-        header: "Date",
-        cell: ({ row }) => <span className="text-muted">{formatDay(row.original.localDate)}</span>,
-      },
-      {
-        id: "distance",
-        header: "Distance",
-        meta: { numeric: true },
-        cell: ({ row }) => formatDistance(row.original.distanceM, units, row.original.sport),
-      },
-      {
-        id: "duration",
-        header: "Time",
-        meta: { numeric: true },
-        cell: ({ row }) => formatDuration(row.original.durationS),
-      },
-      {
-        id: "pace",
-        header: "Pace / speed",
-        meta: { numeric: true },
-        cell: ({ row }) =>
-          row.original.sport === "strength"
-            ? "—"
-            : formatPace(
-                row.original.sport,
-                row.original.distanceM,
-                row.original.movingS ?? row.original.durationS,
-                units,
-              ),
-      },
-      { id: "hr", header: "Avg HR", meta: { numeric: true }, cell: ({ row }) => formatNumber(row.original.avgHr) },
-      {
-        id: "load",
-        header: "Load",
-        meta: { numeric: true },
-        cell: ({ row }) => formatNumber(row.original.trainingLoad),
-      },
-      {
-        id: "te",
-        header: "TE aer / ana",
-        meta: { numeric: true },
-        cell: ({ row }) =>
-          row.original.aerobicTe == null
-            ? "—"
-            : `${formatNumber(row.original.aerobicTe, 1)} / ${formatNumber(row.original.anaerobicTe, 1)}`,
-      },
-      {
-        id: "elevation",
-        header: "Elevation",
-        meta: { numeric: true },
-        cell: ({ row }) => formatElevation(row.original.elevationGainM, units),
-      },
-      {
-        id: "calories",
-        header: "Calories",
-        meta: { numeric: true },
-        cell: ({ row }) => formatNumber(row.original.calories),
-      },
-    ],
-    [units],
-  );
-
-  const columnVisibility = Object.fromEntries(prefs.hidden.map((k) => [k, false]));
-  const table = useReactTable({
-    data: rows,
-    columns,
-    state: { columnVisibility },
-    getCoreRowModel: getCoreRowModel(),
-    getRowId: (r) => String(r.id),
-    manualSorting: true,
-    manualPagination: true,
-  });
 
   // Keyboard: j/k or ↑/↓ move the selection, Esc closes the panel (ignored while typing).
   useEffect(() => {
@@ -190,165 +161,100 @@ export function ActivitiesTable({ rows, total, groups, grouped, query, prefs, un
   }, [rows, query.selected, update]);
 
   const groupByKey = new Map(groups.map((g) => [g.key, g]));
-  const visibleCount = table.getVisibleLeafColumns().length;
-  const rowHeight = prefs.density === "compact" ? "h-[38px]" : "h-12";
+  const { collapsed, toggle: toggleGroup } = useCollapsedGroups();
+  const visible = PROPERTIES.filter((p) => !prefs.hidden.includes(p.key));
+  const left = visible.filter((p) => p.side === "left");
+  const right = visible.filter((p) => p.side === "right");
+  const rowHeight = rowHeightClass(prefs.density);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const first = total ? (query.page - 1) * PAGE_SIZE + 1 : 0;
 
-  function toggleSport(sport: SportKey) {
-    const next = query.sport.includes(sport) ? query.sport.filter((s) => s !== sport) : [...query.sport, sport];
-    update({ sport: next.join(",") }, { resetPage: true });
-  }
-
-  function sortBy(key: ActivitySort) {
-    const dir = query.sort === key && query.dir === "desc" ? "asc" : "desc";
-    update(
-      { sort: key === "date" && dir === "desc" ? null : key, dir: dir === "desc" ? null : dir },
-      { resetPage: true },
+  const renderProperty = (p: Property, r: ActivityRowView) =>
+    p.plain ? (
+      <PlainProperty key={p.key} label={p.label} value={p.value(r, units)} width={p.width} align="start" />
+    ) : (
+      <PropertyChip key={p.key} icon={p.icon} label={p.label} value={p.value(r, units)} width={p.width} />
     );
-  }
 
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col", pending && "opacity-70 transition-opacity")}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-separator px-5 py-2.5">
-        <div className="flex flex-wrap gap-1">
-          {SPORTS.map((s) => {
-            const on = query.sport.includes(s);
+      <PageHeader
+        trail={header.trail}
+        nav={header.nav}
+        actions={
+          <>
+            {header.filters}
+            <DisplayMenu
+              columns={ACTIVITY_COLUMNS}
+              prefs={prefs}
+              onSave={onSavePrefs}
+              ordering={{
+                options: ACTIVITY_SORTS.map((s) => ({ value: s, label: SORT_LABEL[s] })),
+                value: query.sort,
+                dir: query.dir,
+                onChange: (sort, dir) =>
+                  update(
+                    { sort: sort === "date" ? null : sort, dir: dir === "desc" ? null : dir },
+                    { resetPage: true },
+                  ),
+              }}
+            />
+            <label htmlFor="activity-search" className="relative inline-flex items-center">
+              <span className="sr-only">Search activities</span>
+              <Search className="pointer-events-none absolute left-2.5 size-3.5 text-subtle" />
+              <input
+                id="activity-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by name"
+                className="h-8 w-48 rounded-full border border-border bg-card pr-3 pl-8 text-xs placeholder:text-subtle"
+              />
+            </label>
+          </>
+        }
+      />
+
+      <div className="overflow-x-auto py-1">
+        <div className="min-w-[640px] text-[13px]">
+          {rows.map((row, i) => {
+            const group = grouped && rows[i - 1]?.groupKey !== row.groupKey ? groupByKey.get(row.groupKey) : undefined;
+            const selected = row.id === query.selected;
             return (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleSport(s)}
-                className={cn(
-                  "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs",
-                  on
-                    ? "border-border-strong bg-border-strong text-foreground"
-                    : "border-border text-muted hover:text-foreground",
+              <Fragment key={row.id}>
+                {group && (
+                  <GroupRow
+                    open={!collapsed.has(group.key)}
+                    onToggle={() => toggleGroup(group.key)}
+                    label={group.label}
+                    count={group.count}
+                    summary={`${formatDistance(group.distanceM, units)} · ${formatHours(group.durationS)} · load ${Math.round(group.load)}`}
+                  />
                 )}
-              >
-                <span className={cn("size-[7px] rounded-full", sportDot[s])} />
-                {sportLabel[s]}
-              </button>
+                {!collapsed.has(row.groupKey) && (
+                  <div className="px-2">
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => update({ selected: selected ? null : String(row.id) })}
+                      className={cn(
+                        rowHeight,
+                        "flex w-full items-center gap-3 rounded-lg px-3 text-left hover:bg-[#161616]",
+                        selected && "bg-[#1a1a1a] hover:bg-[#1a1a1a]",
+                      )}
+                    >
+                      {left.map((p) => renderProperty(p, row))}
+                      <SportIcon sport={row.sport} />
+                      <span className="min-w-0 flex-1 truncate">{row.name ?? "Untitled"}</span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {right.map((p) => renderProperty(p, row))}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </Fragment>
             );
           })}
         </div>
-        <Select
-          size="sm"
-          aria-label="Date range"
-          value={query.range}
-          onValueChange={(range) => update({ range: range === "12w" ? null : range }, { resetPage: true })}
-          options={DATE_RANGES.map((r) => ({ value: r, label: RANGE_LABEL[r] }))}
-        />
-        <div className="flex-1" />
-        <label htmlFor="activity-search" className="relative inline-flex items-center">
-          <span className="sr-only">Search activities</span>
-          <Search className="pointer-events-none absolute left-2.5 size-3.5 text-subtle" />
-          <input
-            id="activity-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name"
-            className="h-7 w-44 rounded-full border border-border bg-card pr-3 pl-8 text-xs placeholder:text-subtle"
-          />
-        </label>
-        <DisplayMenu columns={ACTIVITY_COLUMNS} prefs={prefs} onSave={onSavePrefs} />
-      </div>
-
-      <div className="overflow-x-auto">
-        <table className="tabular w-full border-collapse text-[13px]">
-          <thead>
-            {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id} className="text-left text-xs text-subtle">
-                {hg.headers.map((header) => {
-                  const numeric = (header.column.columnDef.meta as { numeric?: boolean } | undefined)?.numeric;
-                  const sortKey = sortable[header.column.id];
-                  const active = sortKey && query.sort === sortKey;
-                  const title = String(header.column.columnDef.header ?? "");
-                  const help = METRIC_HELP[title];
-                  return (
-                    <th
-                      key={header.id}
-                      className={cn("h-9 px-3.5 font-medium whitespace-nowrap", numeric && "text-right")}
-                    >
-                      <span className={cn("inline-flex items-center gap-1", numeric && "flex-row-reverse")}>
-                        {help && <InfoTip label={title} text={help} side="bottom" align={numeric ? "end" : "start"} />}
-                        {sortKey ? (
-                          <button
-                            type="button"
-                            onClick={() => sortBy(sortKey)}
-                            className={cn(
-                              "inline-flex items-center gap-1 hover:text-foreground",
-                              active && "text-foreground",
-                            )}
-                          >
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                            {active &&
-                              (query.dir === "desc" ? (
-                                <ArrowDown className="size-3" />
-                              ) : (
-                                <ArrowUp className="size-3" />
-                              ))}
-                          </button>
-                        ) : (
-                          flexRender(header.column.columnDef.header, header.getContext())
-                        )}
-                      </span>
-                    </th>
-                  );
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row, i) => {
-              const previous = rows[i - 1];
-              const group =
-                grouped && previous?.groupKey !== row.original.groupKey
-                  ? groupByKey.get(row.original.groupKey)
-                  : undefined;
-              const selected = row.original.id === query.selected;
-              return (
-                <Fragment key={row.id}>
-                  {group && (
-                    <tr className="bg-[#111] text-xs text-muted">
-                      <td colSpan={visibleCount} className="h-9 border-t border-separator px-3.5">
-                        <span className="text-foreground">{group.label}</span> · {group.count}{" "}
-                        {group.count === 1 ? "activity" : "activities"} · {formatDistance(group.distanceM, units)} ·{" "}
-                        {formatHours(group.durationS)} · load {Math.round(group.load)}
-                      </td>
-                    </tr>
-                  )}
-                  <tr
-                    aria-selected={selected}
-                    onClick={() => update({ selected: selected ? null : String(row.original.id) })}
-                    className={cn(
-                      "cursor-pointer border-t border-[#1c1c1c] hover:bg-[#121212]",
-                      selected && "bg-card shadow-[inset_2px_0_0_#fafafa]",
-                    )}
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      const numeric = (cell.column.columnDef.meta as { numeric?: boolean } | undefined)?.numeric;
-                      return (
-                        <td
-                          key={cell.id}
-                          className={cn(
-                            rowHeight,
-                            "px-3.5 whitespace-nowrap",
-                            numeric && "text-right",
-                            cell.column.id === "activity" && "max-w-72",
-                          )}
-                        >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
         {rows.length === 0 && (
           <p className="px-5 py-10 text-center text-sm text-muted">No activities match these filters.</p>
         )}
@@ -360,7 +266,7 @@ export function ActivitiesTable({ rows, total, groups, grouped, query, prefs, un
         </span>
         <span className="hidden sm:inline">↑↓ or j/k to move · Esc to close</span>
         {!grouped && prefs.group !== "none" && query.sort !== "date" && (
-          <span>Grouping applies when sorted by date</span>
+          <span>Grouping applies when ordered by date</span>
         )}
         <div className="flex-1" />
         <button

@@ -22,17 +22,17 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
 
   if (!invite) {
     return (
-      <AuthShell title="Join Forza" subtitle="Forza is invite-only. Enter the code the admin sent you.">
+      <AuthShell title="be better.">
         <CodeForm />
-        <Link href="/login" className="text-[13px] text-muted hover:text-foreground">
-          Already have an account? Sign in
+        <Link href="/login" className="px-1 text-[13px] text-foreground underline-offset-4 hover:underline">
+          Sign in
         </Link>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell title="Create your account" subtitle="Your invite code is valid. Choose how you want to sign in.">
+    <AuthShell title="be better.">
       {error && (
         <p
           role="alert"

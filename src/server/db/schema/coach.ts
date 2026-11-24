@@ -2,7 +2,7 @@
  * Coach (LLM) data: every model call is logged in llm_usage (cost and the monthly budget),
  * and the dashboard summary is cached per user and range in coach_summary.
  */
-import { index, integer, pgTable, primaryKey, real, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, primaryKey, real, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 export const llmUsage = pgTable(
@@ -33,9 +33,17 @@ export const coachSummary = pgTable(
     range: text("range").notNull(),
     /** Hash of the numbers sent to the model; a new hash means new data, so write a new summary */
     inputsHash: text("inputs_hash").notNull(),
+    /** Training status computed in code when the summary was written (productive, maintaining…) */
+    status: text("status"),
     headline: text("headline").notNull(),
+    /** The assessment: is training moving fitness forward, holding it or wearing the athlete down */
     body: text("body").notNull(),
-    focus: text("focus").notNull(),
+    /** 2–3 concrete actions for the next 7 days */
+    nextDays: jsonb("next_days").$type<string[]>().notNull().default([]),
+    /** One recovery signal to keep an eye on (empty when none) */
+    watch: text("watch"),
+    /** Legacy (v1 summaries); unused */
+    focus: text("focus"),
     model: text("model").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

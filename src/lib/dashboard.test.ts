@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   buildSummary,
   compare,
+  fitnessTrend,
   llmCostUsd,
   loadRatio,
   loadTrend,
   looksLikeRace,
   raceClassFor,
   readiness,
+  recoverySignals,
+  trainingStatus,
   trendMeaning,
   trendSentence,
   weeklyAverages,
@@ -122,5 +125,42 @@ describe("weeklyAverages", () => {
 describe("llmCostUsd", () => {
   it("prices Haiku 5.5 per million tokens", () => {
     expect(llmCostUsd("claude-haiku-5-5", 2000, 300)).toBeCloseTo(0.00035, 8);
+  });
+});
+
+describe("trainingStatus", () => {
+  const none: string[] = [];
+  it("classifies risk first, then direction", () => {
+    expect(trainingStatus({ ratio: 1.6, fitness: "building", warnings: none }).key).toBe("overreaching");
+    expect(trainingStatus({ ratio: 1.4, fitness: "building", warnings: ["a", "b"] }).key).toBe("overreaching");
+    expect(trainingStatus({ ratio: 1.0, fitness: "steady", warnings: ["a", "b"] }).key).toBe("strained");
+    expect(trainingStatus({ ratio: 1.4, fitness: "building", warnings: ["a"] }).key).toBe("pushing");
+    expect(trainingStatus({ ratio: 0.6, fitness: "declining", warnings: none }).key).toBe("detraining");
+    expect(trainingStatus({ ratio: 0.6, fitness: "steady", warnings: none }).key).toBe("recovering");
+    expect(trainingStatus({ ratio: 1.1, fitness: "building", warnings: none }).key).toBe("productive");
+    expect(trainingStatus({ ratio: 1.0, fitness: "steady", warnings: none }).key).toBe("maintaining");
+    expect(trainingStatus({ ratio: null, fitness: "unknown", warnings: none }).key).toBe("baseline");
+  });
+});
+
+describe("fitnessTrend and recoverySignals", () => {
+  it("reads the 28-day load direction", () => {
+    expect(fitnessTrend(1100, 1000)).toBe("building");
+    expect(fitnessTrend(1050, 1000)).toBe("steady");
+    expect(fitnessTrend(800, 1000)).toBe("declining");
+    expect(fitnessTrend(0, 0)).toBe("unknown");
+  });
+  it("separates changes (warnings) from standing habits (notes)", () => {
+    const r = recoverySignals({
+      hrvNights: 10,
+      hrvNightsBelow: 4,
+      restingHrDelta: 2.5,
+      sleepScoreDelta: -1,
+      stressDelta: -14,
+      bodyBatteryDelta: 3,
+      sleepHours: 5.8,
+    });
+    expect(r.warnings).toEqual(["HRV below baseline on 4 of 10 nights", "Resting HR up 2.5 bpm"]);
+    expect(r.notes).toEqual(["Sleeping 5.8 h a night on average"]);
   });
 });

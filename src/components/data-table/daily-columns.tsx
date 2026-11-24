@@ -17,25 +17,33 @@ const int = (v: unknown) => formatNumber(n(v));
 const range = (low: unknown, high: unknown, unit = "") =>
   n(low) == null && n(high) == null ? "—" : `${formatNumber(n(low))}–${formatNumber(n(high))}${unit}`;
 
+/** Garmin's HRV status: blue when balanced, yellow unbalanced, red low or poor, grey while it builds a baseline. */
 const HRV_STATUS: Record<string, { tone: TagTone; label: string }> = {
-  BALANCED: { tone: "success", label: "Balanced" },
+  BALANCED: { tone: "info", label: "Balanced" },
   UNBALANCED: { tone: "warning", label: "Unbalanced" },
   LOW: { tone: "danger", label: "Low" },
   POOR: { tone: "danger", label: "Poor" },
+  NONE: { tone: "neutral", label: "No status" },
 };
 
 function SleepStages({ row }: { row: DailyRow }) {
   const parts = [
-    { v: n(row.deepS), c: "#fafafa" },
-    { v: n(row.lightS), c: "#a3a3a3" },
-    { v: n(row.remS), c: "#6b6b6b" },
-    { v: n(row.awakeS), c: "#333" },
+    { name: "Deep", v: n(row.deepS), c: "#fafafa" },
+    { name: "Light", v: n(row.lightS), c: "#a3a3a3" },
+    { name: "REM", v: n(row.remS), c: "#6b6b6b" },
+    { name: "Awake", v: n(row.awakeS), c: "#333" },
   ].filter((p) => p.v);
   if (!parts.length) return <span className="text-muted">—</span>;
+  const summary = parts.map((p) => `${p.name} ${formatHours(p.v)}`).join(" · ");
   return (
-    <span className="inline-flex h-1.5 w-28 gap-0.5" role="img" aria-label="Deep, light, REM and awake time">
+    <span className="inline-flex h-3 w-28 items-center gap-0.5" role="img" aria-label={summary} title={summary}>
       {parts.map((p) => (
-        <span key={p.c} className="rounded-full" style={{ flex: p.v ?? 0, background: p.c }} />
+        <span
+          key={p.name}
+          title={`${p.name}: ${formatHours(p.v)}`}
+          className="h-1.5 rounded-full"
+          style={{ flex: p.v ?? 0, background: p.c }}
+        />
       ))}
     </span>
   );

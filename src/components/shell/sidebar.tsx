@@ -70,7 +70,7 @@ function TreeNode({ node, depth, pathname }: { node: NavNode; depth: number; pat
     );
   }
 
-  const active = node.href === pathname;
+  const active = node.href === pathname || Boolean(node.match && pathname.startsWith(node.match));
   return (
     <li>
       <Link

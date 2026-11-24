@@ -1,30 +1,38 @@
-import { Sparkles } from "lucide-react";
+import { Eye, Sparkles } from "lucide-react";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Inner, Tag } from "@/components/ui/primitives";
-import type { DashboardRange, Readiness } from "@/lib/dashboard";
+import type { DashboardRange, Readiness, TrainingStatus } from "@/lib/dashboard";
 import { RANGE_PHRASE } from "@/lib/dashboard";
 import { type CoachInputs, getCoachSummary } from "@/server/services/coach-summary";
 
-/** The one highlighted card: yellow outline and a soft glow from the top-left corner. */
+/** The one highlighted card: only its outline is blue (the palette's info blue). */
 function CoachFrame({ children }: { children: React.ReactNode }) {
   return (
     <section
       aria-label="Coach summary"
-      className="relative flex flex-col gap-4 overflow-hidden rounded-card border border-[#facc15]/45 bg-card p-6"
-      style={{
-        backgroundImage: "radial-gradient(90% 140% at 0% 0%, rgba(250, 204, 21, 0.09), transparent 55%)",
-      }}
+      className="relative flex flex-col gap-5 overflow-hidden rounded-card border border-info/40 bg-card p-6"
     >
       {children}
     </section>
   );
 }
 
-function CoachLabel({ range }: { range: DashboardRange }) {
+function CoachLabel({ range, status }: { range: DashboardRange; status: TrainingStatus }) {
   return (
-    <span className="flex items-center gap-2 text-xs text-muted">
-      <Sparkles className="size-3.5 text-[#facc15]" aria-hidden="true" />
-      <span className="font-medium text-foreground">Coach</span>· {RANGE_PHRASE[range]}
-    </span>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="flex items-center gap-2 text-xs text-muted">
+        <Sparkles className="size-3.5 text-muted" aria-hidden="true" />
+        <span className="font-medium text-foreground">Coach</span>· {RANGE_PHRASE[range]}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="text-xs text-muted">Training status</span>
+        <Tag tone={status.tone}>{status.label}</Tag>
+        <InfoTip
+          label="Training status"
+          text={`Worked out from your load (last 7 days vs your usual week), your 28-day fitness load and recovery signals. ${status.reasons.join(" · ")}`}
+        />
+      </span>
+    </div>
   );
 }
 
@@ -47,30 +55,53 @@ export async function CoachCard({
   inputs,
   fallback,
   today,
+  status,
   budgetExempt,
 }: {
-  budgetExempt?: boolean;
   userId: string;
   range: DashboardRange;
   inputs: CoachInputs;
   fallback: string;
   today: TodayLine;
+  status: TrainingStatus;
+  budgetExempt?: boolean;
 }) {
-  const s = await getCoachSummary(userId, range, inputs, fallback, { budgetExempt });
+  const s = await getCoachSummary(userId, range, inputs, fallback, { budgetExempt, status: status.key });
   const time = s.createdAt?.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return (
     <CoachFrame>
-      <CoachLabel range={range} />
-      <div className="flex max-w-[80ch] flex-col gap-2">
-        {s.headline && <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{s.headline}</h1>}
-        <p className="text-[15px] leading-relaxed text-foreground/85">{s.body}</p>
+      <CoachLabel range={range} status={status} />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8">
+        <div className="flex flex-col gap-2">
+          {s.headline && <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{s.headline}</h1>}
+          <p className="text-[15px] leading-relaxed text-foreground/85">{s.body}</p>
+        </div>
+        {(s.nextDays.length > 0 || s.watch) && (
+          <div className="flex flex-col gap-3">
+            {s.nextDays.length > 0 && (
+              <Inner className="flex flex-col gap-2 px-4 py-3.5">
+                <span className="text-xs font-medium tracking-wide text-muted uppercase">Next 7 days</span>
+                <ol className="flex flex-col gap-1.5 text-sm">
+                  {s.nextDays.map((d, i) => (
+                    <li key={d} className="flex gap-2.5">
+                      <span className="tabular w-4 shrink-0 text-subtle">{i + 1}</span>
+                      <span>{d}</span>
+                    </li>
+                  ))}
+                </ol>
+              </Inner>
+            )}
+            {s.watch && (
+              <p className="flex items-center gap-2 px-1 text-[13px] text-muted">
+                <Eye className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="text-foreground">Watch:</span> {s.watch}
+                </span>
+              </p>
+            )}
+          </div>
+        )}
       </div>
-      {s.focus && (
-        <Inner className="flex max-w-[80ch] items-baseline gap-3 px-4 py-3 text-sm">
-          <span className="shrink-0 text-xs font-medium tracking-wide text-[#facc15] uppercase">Focus</span>
-          <span>{s.focus}</span>
-        </Inner>
-      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Today today={today} />
         <span className="text-xs text-subtle">
@@ -85,16 +116,24 @@ export async function CoachCard({
 }
 
 /** Shown while the coach writes (streams in; the rest of the page doesn't wait). */
-export function CoachCardSkeleton({ range, today }: { range: DashboardRange; today: TodayLine }) {
+export function CoachCardSkeleton({
+  range,
+  today,
+  status,
+}: {
+  range: DashboardRange;
+  today: TodayLine;
+  status: TrainingStatus;
+}) {
   return (
     <CoachFrame>
-      <CoachLabel range={range} />
-      <div className="flex max-w-[80ch] animate-pulse flex-col gap-3" aria-hidden="true">
+      <CoachLabel range={range} status={status} />
+      <div className="flex animate-pulse flex-col gap-3 lg:w-3/5" aria-hidden="true">
         <div className="h-7 w-2/5 rounded-md bg-border" />
         <div className="h-4 w-full rounded bg-border" />
         <div className="h-4 w-4/5 rounded bg-border" />
       </div>
-      <span className="text-xs text-muted">Your coach is reading your numbers…</span>
+      <span className="text-xs text-muted">Your coach is planning your next days…</span>
       <Today today={today} />
     </CoachFrame>
   );

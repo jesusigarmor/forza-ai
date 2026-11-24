@@ -22,22 +22,19 @@ export default async function LoginPage({
   if (await getSession()) redirect(target);
 
   return (
-    <AuthShell
-      title="Sign in to Forza"
-      subtitle="Your training and recovery, with a coach that reads your Garmin data."
-    >
+    <AuthShell title="be better.">
       {reset && (
         <p className="rounded-inner border border-border bg-card/80 px-4 py-3 text-[13px]">
           Password updated. Sign in with your new password.
         </p>
       )}
       <LoginForm next={target} googleEnabled={isGoogleEnabled()} />
-      <div className="flex flex-col gap-1 rounded-card border border-border bg-card/70 px-4 py-3.5 text-[13px]">
-        <span>New to Forza? It's invite-only.</span>
-        <Link href="/join" className="text-muted hover:text-foreground">
-          Have an invite code? Create your account →
+      <p className="px-1 text-[13px] text-muted">
+        Invite only :{" "}
+        <Link href="/join" className="text-foreground underline-offset-4 hover:underline">
+          Redeem code
         </Link>
-      </div>
+      </p>
     </AuthShell>
   );
 }

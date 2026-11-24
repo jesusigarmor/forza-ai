@@ -64,6 +64,13 @@
       "when": 1795504452564,
       "tag": "0008_coach",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795506003383,
+      "tag": "0009_coach_training",
+      "breakpoints": true
     }
   ]
 }

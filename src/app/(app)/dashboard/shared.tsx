@@ -9,8 +9,14 @@ import { getAthleteProfile } from "@/server/services/users";
 /** Dashboard URL state: range, tab (view), open detail panel and trophies period. */
 export type DashParams = { range?: string; view?: string; detail?: string; period?: string };
 
-export const VIEWS = ["health", "training", "trophies"] as const;
+export const VIEWS = ["general", "training", "health", "trophies"] as const;
 export type DashView = (typeof VIEWS)[number];
+export const VIEW_LABEL: Record<DashView, string> = {
+  general: "General",
+  training: "Training",
+  health: "Health",
+  trophies: "Trophies",
+};
 
 /** Link to the dashboard keeping the current params, with some changed (null removes one). */
 export function dashHref(current: DashParams, changes: Partial<Record<keyof DashParams, string | null>>) {

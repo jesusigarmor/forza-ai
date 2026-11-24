@@ -65,7 +65,8 @@ export function FormError({ children }: { children?: ReactNode }) {
   );
 }
 
-export function PageHeader({ trail, actions }: { trail: string[]; actions?: ReactNode }) {
+/** Breadcrumb header. `nav` sits right after the trail (view chips); `actions` on the right. */
+export function PageHeader({ trail, nav, actions }: { trail: string[]; nav?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="flex min-h-[52px] flex-wrap items-center gap-2 border-b border-separator px-6 py-2 text-[13px]">
       {trail.map((part, i) => (
@@ -86,6 +87,7 @@ export function PageHeader({ trail, actions }: { trail: string[]; actions?: Reac
           <span className={i === trail.length - 1 ? "text-foreground" : "text-muted"}>{part}</span>
         </span>
       ))}
+      {nav && <div className="ml-2 flex min-w-0 items-center">{nav}</div>}
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
     </div>
   );

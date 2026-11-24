@@ -1,4 +1,5 @@
 import { DailyTable } from "@/components/data-table/daily-table";
+import { DataChips, DataFilters } from "@/components/data-table/data-chips";
 import { LinkButton } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { type DailyTableKey, dailyPrefsSchema, dailyQuerySchema } from "@/lib/tables/daily";
@@ -34,17 +35,24 @@ export async function DailyTablePage({
 
   return (
     <>
-      <PageHeader trail={["Data", "Wellness", title]} />
       {neverSynced ? (
-        <div className="mx-auto w-full max-w-[720px] px-6 py-10">
-          <Card className="flex flex-col items-start gap-3 p-6">
-            <h1 className="text-xl font-semibold">No {title.toLowerCase()} data yet</h1>
-            <p className="text-sm text-muted">Connect Garmin and run a sync to see it here.</p>
-            <LinkButton href="/account/connectors">Go to Connectors</LinkButton>
-          </Card>
-        </div>
+        <>
+          <PageHeader trail={["Data"]} nav={<DataChips current={tableKey} range={query.range} />} />
+          <div className="mx-auto w-full max-w-[720px] px-6 py-10">
+            <Card className="flex flex-col items-start gap-3 p-6">
+              <h1 className="text-xl font-semibold">No {title.toLowerCase()} data yet</h1>
+              <p className="text-sm text-muted">Connect Garmin and run a sync to see it here.</p>
+              <LinkButton href="/account/connectors">Go to Connectors</LinkButton>
+            </Card>
+          </div>
+        </>
       ) : (
         <DailyTable
+          header={{
+            trail: ["Data"],
+            nav: <DataChips current={tableKey} range={query.range} />,
+            filters: <DataFilters current={tableKey} range={query.range} />,
+          }}
           tableKey={tableKey}
           dayLabel={dayLabel}
           rows={rows}

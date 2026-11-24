@@ -6,6 +6,8 @@ import { InfoTip } from "../ui/info-tip";
 import { Tag } from "../ui/primitives";
 
 const ICON = { up: TrendingUp, down: TrendingDown, flat: ArrowRight };
+/** Trend badges colour the icon by direction: blue rising, green holding, yellow falling. */
+const ICON_COLOR = { up: "text-info", flat: "text-success", down: "text-warning" };
 
 /**
  * Headline number with its change vs the previous period, explained in words (shadcn section-card style).
@@ -58,8 +60,8 @@ export function KpiCard({
           </span>
         </span>
         {badge && (
-          <Tag tone={trend.tone} className="tabular shrink-0">
-            <Icon className="size-3" aria-hidden="true" />
+          <Tag className="tabular shrink-0">
+            <Icon className={cn("size-3.5", ICON_COLOR[trend.direction])} aria-hidden="true" />
             {badge}
           </Tag>
         )}

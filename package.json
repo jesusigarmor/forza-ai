@@ -25,7 +25,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.7.0",
-    "@tanstack/react-table": "^8.21.3",
     "@upstash/qstash": "^2.12.2",
     "better-auth": "^1.7.27",
     "drizzle-orm": "^0.45.2",

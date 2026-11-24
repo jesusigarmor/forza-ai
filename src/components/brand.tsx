@@ -1,18 +1,15 @@
+import Image from "next/image";
+
+/** Forza's mark (the カ logo, cropped from public/logo.png). Width follows the 8:5 artwork. */
 export function ForzaMark({ size = 20 }: { size?: number }) {
   return (
-    <svg
-      width={size}
+    <Image
+      src="/logo-mark.png"
+      alt=""
+      width={Math.round(size * 1.6)}
       height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3 17l5-6 4 4 9-11" />
-      <path d="M15 4h6v6" />
-    </svg>
+      className="shrink-0 rounded-[3px]"
+      priority
+    />
   );
 }

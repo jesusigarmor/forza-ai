@@ -9,23 +9,45 @@ import { coachSummary, llmUsage } from "../db/schema";
 import { coachConfig } from "../env";
 
 /** Bump when the prompt changes so cached summaries are rewritten. */
-const PROMPT_VERSION = 2;
+const PROMPT_VERSION = 4;
 
-const SYSTEM = `You are Forza's endurance coach. You write the summary card at the top of an athlete's dashboard.
-You receive their numbers for a period and for the period of the same length just before it, plus how they look today.
-Each metric comes with "now", "before", "change" and a "verdict" (better, worse, about the same, more, less). The change and verdict are already computed: trust them and never recompute or contradict them.
+/**
+ * Training-first coach. The verdict (training_status) is computed in code; the model explains it
+ * and turns it into a plan for the next days. Health data only matters for what it means for training.
+ */
+const SYSTEM = `You are Forza's endurance coach. The athlete trains some mix of running, cycling, swimming and strength, and their goal is to get fitter without getting hurt or burnt out. You write the card at the top of their dashboard.
 
-Write three things:
-- headline: the single most important takeaway, at most 8 words, no final period.
-- summary: 2 or 3 sentences, at most 60 words. Be specific: quote the numbers that matter and how they changed. Link training and recovery when the data supports it (for example more load and worse sleep).
-- focus: one concrete thing to do over the next few days, at most 15 words, starting with a verb.
+You receive, for the selected period compared with the period of the same length just before it:
+- training_status: the verdict, already computed from their load and recovery data, with the reasons. Explain it; never contradict it.
+- load: last 7 days vs their usual week (ratio), the fitness trend from their 28-day load, and the load trend.
+- volume and intensity: hours and sessions per sport, the longest session, and the share of time easy (Z1–Z2) vs hard (Z4–Z5).
+- last_7_days: every session with sport, minutes, load and intensity, plus rest days.
+- recovery: warnings (changes that matter) and notes (standing habits), with HRV, resting HR, sleep, stress and Body Battery. Use them only for what they mean for training: push, hold or back off.
+Every metric has "now", "before", "change" and a "verdict" that are already computed. Trust them; never recompute.
 
-Talk to the athlete as "you". Be plain, calm and honest; encouraging without hype. Never diagnose; if something looks off, suggest keeping an eye on it or easing off. Skip metrics that are null and never invent data.`;
+What each status calls for over the next 7 days:
+- Productive: keep the pattern; progress the key session by at most 10%.
+- Maintaining: to improve, add one quality session (threshold Z4) or extend the longest session by about 10%; otherwise keep it.
+- Pushing hard: hold the volume, keep hard sessions to 1–2, protect sleep.
+- Overreaching: cut volume by a third for a few days, easy sessions only, add a rest day.
+- Recovery is lagging: swap the next hard session for an easy one and protect sleep.
+- Lighter period: fine for a planned easy week or taper; otherwise rebuild gradually.
+- Detraining: rebuild consistency first, 3–4 easy sessions a week before adding intensity.
+- Building a baseline: keep logging consistent easy sessions.
+
+Write:
+- headline: the training takeaway, at most 8 words, no final period.
+- assessment: 2 or 3 sentences, at most 60 words. Say whether training is moving fitness forward, holding it or wearing the athlete down, and why, quoting the numbers that matter (load ratio, hours, intensity mix, recovery warnings).
+- next_days: 2 or 3 actions for the next 7 days, each at most 15 words, starting with a verb. Every action names a sport they actually did (or rest), a duration in minutes based on their typical and longest sessions, and the zone, e.g. "Run 50 min easy in Z2" or "Ride 90 min with 3×10 min in Z4". Include rest or an easy day when the status or recovery calls for it.
+- watch: one recovery signal to keep an eye on, at most 12 words, or an empty string when there's none.
+
+Talk to the athlete as "you". Plain, calm and honest; encouraging without hype. Never diagnose or give medical advice. Never invent data or sessions; skip anything that is null.`;
 
 const OutputSchema = z.object({
   headline: z.string(),
-  summary: z.string(),
-  focus: z.string(),
+  assessment: z.string(),
+  next_days: z.array(z.string()),
+  watch: z.string(),
 });
 
 export type CoachInputs = Record<string, unknown>;
@@ -33,7 +55,8 @@ export type CoachInputs = Record<string, unknown>;
 export type CoachSummary = {
   headline: string | null;
   body: string;
-  focus: string | null;
+  nextDays: string[];
+  watch: string | null;
   /** "coach" = written by the model; "numbers" = fallback sentence built from the numbers */
   source: "coach" | "numbers";
   createdAt: Date | null;
@@ -67,7 +90,7 @@ export async function getCoachSummary(
   range: DashboardRange,
   inputs: CoachInputs,
   fallback: string,
-  options: { budgetExempt?: boolean } = {},
+  options: { budgetExempt?: boolean; status?: string } = {},
 ): Promise<CoachSummary> {
   const db = getDb();
   const config = coachConfig();
@@ -83,7 +106,8 @@ export async function getCoachSummary(
       ? {
           headline: row.headline,
           body: row.body,
-          focus: row.focus,
+          nextDays: row.nextDays,
+          watch: row.watch || null,
           source: "coach",
           createdAt: row.createdAt,
           model: row.model.replace(/^ollama\//, ""),
@@ -93,7 +117,8 @@ export async function getCoachSummary(
   const plain = (note: string): CoachSummary => ({
     headline: null,
     body: fallback,
-    focus: null,
+    nextDays: [],
+    watch: null,
     source: "numbers",
     createdAt: null,
     note,
@@ -123,9 +148,15 @@ export async function getCoachSummary(
       userId,
       range,
       inputsHash: hash,
+      status: options.status ?? null,
       headline: result.output.headline.trim(),
-      body: result.output.summary.trim(),
-      focus: result.output.focus.trim(),
+      body: result.output.assessment.trim(),
+      nextDays: result.output.next_days
+        .map((d) => d.trim())
+        .filter(Boolean)
+        .slice(0, 3),
+      watch: result.output.watch.trim() || null,
+      focus: null,
       model: result.model,
       createdAt: new Date(),
     };
@@ -165,7 +196,7 @@ async function writeWithClaude(config: ReturnType<typeof coachConfig>, inputs: C
   });
   const response = await client.messages.parse({
     model: config.model,
-    max_tokens: 600,
+    max_tokens: 800,
     system: SYSTEM,
     thinking: { type: "disabled" },
     output_config: { effort: "low", format: zodOutputFormat(OutputSchema) },

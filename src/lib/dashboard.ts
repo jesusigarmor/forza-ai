@@ -435,3 +435,99 @@ export function llmCostUsd(model: string, inputTokens: number, outputTokens: num
   if (!p) return 0;
   return (inputTokens * p.input + outputTokens * p.output) / 1_000_000;
 }
+
+// ─── Training status (the coach's verdict, computed here, explained by the model) ──
+
+export type TrainingStatusKey =
+  | "productive"
+  | "maintaining"
+  | "pushing"
+  | "overreaching"
+  | "strained"
+  | "recovering"
+  | "detraining"
+  | "baseline";
+
+export type TrainingStatus = {
+  key: TrainingStatusKey;
+  label: string;
+  tone: "success" | "info" | "warning" | "danger" | "neutral";
+  /** Evidence behind the verdict, in plain words */
+  reasons: string[];
+};
+
+export type FitnessTrend = "building" | "steady" | "declining" | "unknown";
+
+/** Fitness direction from the 28-day load now vs at the start of the period (±8% counts as steady). */
+export function fitnessTrend(chronicNow: number, chronicBefore: number): FitnessTrend {
+  if (chronicBefore <= 0) return chronicNow > 0 ? "building" : "unknown";
+  const change = (chronicNow - chronicBefore) / chronicBefore;
+  if (change > 0.08) return "building";
+  if (change < -0.08) return "declining";
+  return "steady";
+}
+
+/**
+ * Recovery signals that matter for training. `warnings` are changes vs the previous period
+ * (they can change the verdict); `notes` are standing habits worth mentioning (they don't).
+ */
+export function recoverySignals(s: {
+  hrvNights: number;
+  hrvNightsBelow: number;
+  restingHrDelta: number | null;
+  sleepScoreDelta: number | null;
+  stressDelta: number | null;
+  bodyBatteryDelta: number | null;
+  sleepHours: number | null;
+}): { warnings: string[]; notes: string[] } {
+  const warnings: string[] = [];
+  const notes: string[] = [];
+  if (s.hrvNights >= 3 && s.hrvNightsBelow / s.hrvNights >= 0.3) {
+    warnings.push(`HRV below baseline on ${s.hrvNightsBelow} of ${s.hrvNights} nights`);
+  }
+  if (s.restingHrDelta != null && s.restingHrDelta >= 2)
+    warnings.push(`Resting HR up ${s.restingHrDelta.toFixed(1)} bpm`);
+  if (s.sleepScoreDelta != null && s.sleepScoreDelta <= -3)
+    warnings.push(`Sleep score down ${Math.round(-s.sleepScoreDelta)}`);
+  if (s.stressDelta != null && s.stressDelta >= 5) warnings.push(`Stress up ${Math.round(s.stressDelta)}`);
+  if (s.bodyBatteryDelta != null && s.bodyBatteryDelta <= -5) {
+    warnings.push(`Body Battery high down ${Math.round(-s.bodyBatteryDelta)}`);
+  }
+  if (s.sleepHours != null && s.sleepHours < 6.5)
+    notes.push(`Sleeping ${s.sleepHours.toFixed(1)} h a night on average`);
+  return { warnings, notes };
+}
+
+/**
+ * Where training is heading, Garmin-style: load ratio (last 7 days vs usual week), fitness trend
+ * (28-day load) and recovery warnings. Order matters: risk first, then direction.
+ */
+export function trainingStatus(i: { ratio: number | null; fitness: FitnessTrend; warnings: string[] }): TrainingStatus {
+  const ratioText = i.ratio == null ? null : `Load ratio ${i.ratio.toFixed(2)}`;
+  const fitnessText = i.fitness === "unknown" ? null : `Fitness load ${i.fitness}`;
+  const base = [ratioText, fitnessText].filter((x): x is string => x != null);
+  const flags = i.warnings.length;
+  const make = (
+    key: TrainingStatusKey,
+    label: string,
+    tone: TrainingStatus["tone"],
+    reasons = base,
+  ): TrainingStatus => ({
+    key,
+    label,
+    tone,
+    reasons,
+  });
+
+  if (i.ratio == null || i.fitness === "unknown")
+    return make("baseline", "Building a baseline", "neutral", ["Not enough history yet"]);
+  if (i.ratio > 1.5 || (i.ratio > 1.3 && flags >= 2)) {
+    return make("overreaching", "Overreaching", "danger", [...base, ...i.warnings]);
+  }
+  if (flags >= 2) return make("strained", "Recovery is lagging", "warning", [...base, ...i.warnings]);
+  if (i.ratio > 1.3) return make("pushing", "Pushing hard", "warning", [...base, ...i.warnings]);
+  if (i.ratio < 0.8 && i.fitness === "declining") return make("detraining", "Detraining", "warning");
+  if (i.ratio < 0.8) return make("recovering", "Lighter period", "neutral");
+  if (i.fitness === "building") return make("productive", "Productive", "success", [...base, ...i.warnings]);
+  return make("maintaining", "Maintaining", "info", [...base, ...i.warnings]);
+}

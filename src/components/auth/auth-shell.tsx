@@ -1,6 +1,5 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
-import { ForzaMark } from "@/components/brand";
 
 /** Full-bleed photo with the auth card on the right (approved login design). */
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
@@ -11,11 +10,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         aria-hidden="true"
         className="absolute inset-0 bg-[linear-gradient(90deg,rgba(10,10,10,0)_30%,rgba(10,10,10,.55)_62%,rgba(10,10,10,.88)_100%)] max-md:bg-[rgba(10,10,10,.6)]"
       />
-      <header className="relative flex items-center gap-2 px-8 py-6 font-semibold">
-        <ForzaMark />
-        Forza
-      </header>
-      <div className="relative flex flex-1 items-center justify-end px-4 pb-16 md:px-[8vw]">
+      <div className="relative flex flex-1 items-center justify-end px-4 py-16 md:px-[8vw]">
         <main className="flex w-full max-w-[380px] flex-col gap-[18px]">
           <div className="flex flex-col gap-1.5">
             <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em] text-balance">{title}</h1>

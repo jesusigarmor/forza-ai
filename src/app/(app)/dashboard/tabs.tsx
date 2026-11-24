@@ -1,6 +1,7 @@
 import { AreaTrend, DailyBars, StackedBars, TrendChart, VolumeChart, ZoneRadar } from "@/components/charts/charts";
 import { SegmentedBar } from "@/components/charts/segmented-bar";
 import { InfoTip } from "@/components/ui/info-tip";
+import { SPORT_ICON } from "@/components/ui/sport-icon";
 import {
   type DashboardRange,
   PREVIOUS_PHRASE,
@@ -45,6 +46,7 @@ export function sportSegments(facts: OverviewFacts) {
             label: sportLabel[s],
             value: t.perWeek.current,
             color: SPORT_SHADES[s] ?? "#525252",
+            icon: SPORT_ICON[s],
             detail: `${hours(t.perWeek.current)} / week`,
           },
         ]

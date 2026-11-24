@@ -1,8 +1,11 @@
 "use client";
 
-import { SlidersHorizontal } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
+import { Checkbox } from "../ui/checkbox";
+import { IconButton } from "../ui/icon-button";
+import { Select } from "../ui/select";
 
 export type DisplayPrefs = {
   hidden: string[];
@@ -10,18 +13,25 @@ export type DisplayPrefs = {
   density: "compact" | "comfortable";
 };
 
-const pill =
-  "inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs hover:bg-hover";
+/** Sort order for list views without column headers (Linear's "Ordering"). */
+export type Ordering = {
+  options: Array<{ value: string; label: string }>;
+  value: string;
+  dir: "asc" | "desc";
+  onChange: (value: string, dir: "asc" | "desc") => void;
+};
 
-/** "Display" popover: visible columns, grouping and density. Saved per user and per table. */
+/** "Display" popover: ordering, grouping, density and visible properties. Saved per user and per table. */
 export function DisplayMenu({
   columns,
   prefs,
   onSave,
+  ordering,
 }: {
   columns: ReadonlyArray<{ key: string; label: string }>;
   prefs: DisplayPrefs;
   onSave: (prefs: DisplayPrefs) => Promise<void>;
+  ordering?: Ordering;
 }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState(prefs);
@@ -48,12 +58,37 @@ export function DisplayMenu({
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" aria-expanded={open} className={pill} onClick={() => setOpen((v) => !v)}>
-        <SlidersHorizontal className="size-3.5" />
-        Display
-      </button>
+      <IconButton label="Display" aria-expanded={open} active={open} onClick={() => setOpen((v) => !v)}>
+        <SlidersHorizontal className="size-4" aria-hidden="true" />
+      </IconButton>
       {open && (
-        <div className="absolute top-9 right-0 z-30 flex w-64 flex-col gap-3 rounded-[14px] border border-border-strong bg-card p-3 shadow-[0_20px_50px_rgba(0,0,0,.6)]">
+        <div className="absolute top-10 right-0 z-30 flex w-64 flex-col gap-3 rounded-[14px] border border-border-strong bg-card p-3 shadow-[0_20px_50px_rgba(0,0,0,.6)]">
+          {ordering && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-subtle">Ordering</span>
+              <div className="flex items-center gap-1.5">
+                <Select
+                  size="sm"
+                  aria-label="Order by"
+                  className="flex-1"
+                  value={ordering.value}
+                  options={ordering.options}
+                  onValueChange={(v) => ordering.onChange(v, ordering.dir)}
+                />
+                <IconButton
+                  label={ordering.dir === "desc" ? "Descending" : "Ascending"}
+                  className="size-7"
+                  onClick={() => ordering.onChange(ordering.value, ordering.dir === "desc" ? "asc" : "desc")}
+                >
+                  {ordering.dir === "desc" ? (
+                    <ArrowDownWideNarrow className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <ArrowUpNarrowWide className="size-3.5" aria-hidden="true" />
+                  )}
+                </IconButton>
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <span className="text-xs text-subtle">Group by</span>
             <div className="flex gap-1 rounded-full bg-inner p-1">
@@ -91,7 +126,7 @@ export function DisplayMenu({
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-xs text-subtle">Columns</span>
+            <span className="text-xs text-subtle">Properties</span>
             {columns.map((c) => {
               const visible = !state.hidden.includes(c.key);
               return (
@@ -100,9 +135,8 @@ export function DisplayMenu({
                   htmlFor={`col-${c.key}`}
                   className="flex h-7 items-center gap-2 rounded-md px-1 text-[13px] hover:bg-inner"
                 >
-                  <input
+                  <Checkbox
                     id={`col-${c.key}`}
-                    type="checkbox"
                     checked={visible}
                     onChange={() =>
                       change({

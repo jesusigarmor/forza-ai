@@ -8,6 +8,8 @@ export type NavNode = {
   icon?: NavIcon;
   children?: NavNode[];
   adminOnly?: boolean;
+  /** Path prefix that also marks this item active (e.g. every /data page) */
+  match?: string;
 };
 
 export type NavSection = { title?: string; items: NavNode[]; adminOnly?: boolean };
@@ -23,23 +25,7 @@ export const appNav: NavSection[] = [
     title: "Workspace",
     items: [
       { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-      {
-        label: "Data",
-        icon: "data",
-        children: [
-          { label: "Activities", href: "/data/activities" },
-          {
-            label: "Wellness",
-            children: [
-              { label: "Daily summary", href: "/data/wellness/daily" },
-              { label: "Sleep", href: "/data/wellness/sleep" },
-              { label: "HRV & VO2 max", href: "/data/wellness/hrv" },
-            ],
-          },
-          { label: "Workouts", href: "/data/workouts" },
-          { label: "Sync history", href: "/data/sync-history" },
-        ],
-      },
+      { label: "Data", href: "/data/activities", icon: "data", match: "/data" },
       { label: "Plans", icon: "plans", children: [{ label: "All plans", href: "/plans" }] },
     ],
   },
@@ -75,7 +61,6 @@ export const settingsNav: NavSection[] = [
 export const upcoming: Record<string, { title: string; trail: string[]; step: string }> = {
   coach: { title: "Coach", trail: ["Coach"], step: "Chat + MCP" },
   suggestions: { title: "Suggestions", trail: ["Suggestions"], step: "Plans & workouts" },
-  "data/workouts": { title: "Workouts", trail: ["Data", "Workouts"], step: "Plans & workouts" },
   plans: { title: "Plans", trail: ["Plans"], step: "Plans & workouts" },
   "account/mcp": { title: "Coach on Claude (MCP)", trail: ["Settings", "Coach on Claude"], step: "Chat + MCP" },
   "admin/usage": { title: "Coach usage", trail: ["Admin", "Coach usage"], step: "Chat + MCP" },

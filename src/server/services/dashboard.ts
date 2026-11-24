@@ -122,7 +122,8 @@ export async function getRecentActivities(userId: string, limit = 5) {
 export async function getZoneMix(userId: string, days: number) {
   const curStart = sql`(current_date - ${days - 1}::int)`;
   const zone = (i: number, current: boolean) =>
-    sql<number>`coalesce(sum((${activity.hrZoneSeconds}->>${i})::float) filter (where ${activity.localDate} ${current ? sql`>=` : sql`<`} ${curStart}), 0)`;
+    // The index must be an integer literal: a bound parameter is sent as text, which looks up a key, not an array slot.
+    sql<number>`coalesce(sum((${activity.hrZoneSeconds}->>${sql.raw(String(Math.trunc(i)))})::float) filter (where ${activity.localDate} ${current ? sql`>=` : sql`<`} ${curStart}), 0)`;
   const [row] = await getDb()
     .select({
       c1: zone(0, true),
@@ -424,6 +425,14 @@ export async function getOverviewFacts(userId: string, days: number) {
           sport: activity.sport,
           current: sql<number>`coalesce(sum(${activity.durationS}) filter (where ${activity.localDate} >= ${curStart}), 0)::float / 3600`,
           previous: sql<number>`coalesce(sum(${activity.durationS}) filter (where ${activity.localDate} < ${curStart}), 0)::float / 3600`,
+          sessionsCurrent: sql<number>`(count(*) filter (where ${activity.localDate} >= ${curStart}))::int`,
+          sessionsPrevious: sql<number>`(count(*) filter (where ${activity.localDate} < ${curStart}))::int`,
+          longestMin: sql<
+            number | null
+          >`(max(${activity.durationS}) filter (where ${activity.localDate} >= ${curStart}))::float / 60`,
+          typicalMin: sql<
+            number | null
+          >`(avg(${activity.durationS}) filter (where ${activity.localDate} >= ${curStart}))::float / 60`,
         })
         .from(activity)
         .where(and(eq(activity.userId, userId), gte(activity.localDate, prevStart)))
@@ -431,6 +440,29 @@ export async function getOverviewFacts(userId: string, days: number) {
       // One extra day so the first point is the 7-day load just before the period started.
       getLoadSeries(userId, days + 1),
     ]);
+
+  // HRV nights in the period and how many fell below the personal baseline.
+  const [hrvAgg] = await db
+    .select({
+      nights: sql<number>`count(${hrv.lastNightAvg})::int`,
+      below: sql<number>`(count(*) filter (where ${hrv.lastNightAvg} < ${hrv.baselineLow}))::int`,
+      current: sql<number | null>`avg(${hrv.lastNightAvg})::float`,
+    })
+    .from(hrv)
+    .where(and(eq(hrv.userId, userId), gte(hrv.day, curStart)));
+
+  // Every session of the last 7 days, with its intensity from the HR zones.
+  const lastWeek = await db
+    .select({
+      day: activity.localDate,
+      sport: activity.sport,
+      minutes: sql<number>`round(${activity.durationS}::numeric / 60)::int`,
+      load: activity.trainingLoad,
+      zones: activity.hrZoneSeconds,
+    })
+    .from(activity)
+    .where(and(eq(activity.userId, userId), gte(activity.localDate, sql`(current_date - 6)`)))
+    .orderBy(activity.startTime);
 
   const weeks = days / 7;
   const s = sleepAgg ?? {};
@@ -448,14 +480,42 @@ export async function getOverviewFacts(userId: string, days: number) {
     training: sportHours.map((r) => ({
       sport: r.sport,
       perWeek: { current: r.current / weeks, previous: r.previous / weeks },
+      sessions: { current: r.sessionsCurrent, previous: r.sessionsPrevious },
+      longestMin: r.longestMin,
+      typicalMin: r.typicalMin,
     })),
     load: {
       series: loadSeries.slice(1),
       acuteBefore: loadSeries[0]?.acute ?? 0,
       acuteNow: loadSeries.at(-1)?.acute ?? 0,
+      chronicBefore: loadSeries[0]?.chronic ?? 0,
       chronicNow: loadSeries.at(-1)?.chronic ?? 0,
+    },
+    hrv: { nights: hrvAgg?.nights ?? 0, nightsBelow: hrvAgg?.below ?? 0, avg: hrvAgg?.current ?? null },
+    lastWeek: {
+      sessions: lastWeek.map((a) => ({
+        day: a.day,
+        sport: a.sport,
+        minutes: a.minutes,
+        load: a.load,
+        intensity: intensityOf(a.zones),
+      })),
+      restDays: 7 - new Set(lastWeek.map((a) => a.day)).size,
     },
   };
 }
 
 export type OverviewFacts = Awaited<ReturnType<typeof getOverviewFacts>>;
+
+/** easy / moderate / hard from time in HR zones (share of Z4–Z5, then Z3). */
+function intensityOf(zones: unknown): "easy" | "moderate" | "hard" | "unknown" {
+  if (!Array.isArray(zones)) return "unknown";
+  const z = zones.map((v) => (typeof v === "number" ? v : 0));
+  const total = z.reduce((a, b) => a + b, 0);
+  if (!total) return "unknown";
+  const hard = ((z[3] ?? 0) + (z[4] ?? 0)) / total;
+  const moderate = (z[2] ?? 0) / total;
+  if (hard >= 0.2) return "hard";
+  if (hard + moderate >= 0.35) return "moderate";
+  return "easy";
+}

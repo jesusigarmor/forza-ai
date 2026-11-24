@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActivitiesTable } from "@/components/data-table/activities-table";
+import { DataChips, DataFilters } from "@/components/data-table/data-chips";
 import { LinkButton } from "@/components/ui/button";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { activityPrefsSchema, activityQuerySchema } from "@/lib/tables/activities";
@@ -46,18 +47,28 @@ export default async function ActivitiesPage({
 
   return (
     <>
-      <PageHeader trail={["Data", "Activities"]} />
       {emptyLibrary ? (
-        <div className="mx-auto w-full max-w-[720px] px-6 py-10">
-          <Card className="flex flex-col items-start gap-3 p-6">
-            <h1 className="text-xl font-semibold">No activities yet</h1>
-            <p className="text-sm text-muted">Connect Garmin and run a sync to see your activities here.</p>
-            <LinkButton href="/account/connectors">Go to Connectors</LinkButton>
-          </Card>
-        </div>
+        <>
+          <PageHeader
+            trail={["Data"]}
+            nav={<DataChips current="activities" range={query.range} sport={query.sport} />}
+          />
+          <div className="mx-auto w-full max-w-[720px] px-6 py-10">
+            <Card className="flex flex-col items-start gap-3 p-6">
+              <h1 className="text-xl font-semibold">No activities yet</h1>
+              <p className="text-sm text-muted">Connect Garmin and run a sync to see your activities here.</p>
+              <LinkButton href="/account/connectors">Go to Connectors</LinkButton>
+            </Card>
+          </div>
+        </>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <ActivitiesTable
+            header={{
+              trail: ["Data"],
+              nav: <DataChips current="activities" range={query.range} sport={query.sport} />,
+              filters: <DataFilters current="activities" range={query.range} sport={query.sport} />,
+            }}
             rows={rows}
             total={total}
             groups={groups}
