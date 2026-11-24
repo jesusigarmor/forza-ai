@@ -1,22 +1,16 @@
 "use client";
 
-import { ArrowLeft, Bell, CalendarDays, LayoutGrid, MessageCircle, Plus, SquarePen, Table2 } from "lucide-react";
+import { Plus, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ForzaMark } from "@/components/brand";
 import { cn } from "@/lib/cn";
-import { appNav, type NavIcon, type NavNode, type NavSection, settingsNav } from "./nav";
+import { appNav, type NavNode, type NavSection, settingsNav } from "./nav";
+import { NAV_ICONS } from "./nav-icons";
 import { ProfileMenu, type ShellConnection, type ShellUser } from "./profile-menu";
 
-const icons: Record<NavIcon, React.ComponentType<{ className?: string }>> = {
-  coach: MessageCircle,
-  suggestions: Bell,
-  dashboard: LayoutGrid,
-  data: Table2,
-  plans: CalendarDays,
-  back: ArrowLeft,
-};
+const icons = NAV_ICONS;
 
 function containsPath(node: NavNode, pathname: string): boolean {
   return node.href === pathname || (node.children ?? []).some((c) => containsPath(c, pathname));

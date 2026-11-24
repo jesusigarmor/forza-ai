@@ -1,6 +1,21 @@
 /** Sidebar trees (Linear-style). One place to add routes as modules ship. */
 
-export type NavIcon = "coach" | "suggestions" | "dashboard" | "data" | "plans" | "back";
+export type NavIcon =
+  | "coach"
+  | "suggestions"
+  | "dashboard"
+  | "data"
+  | "plans"
+  | "back"
+  | "account"
+  | "profile"
+  | "security"
+  | "connectors"
+  | "garmin"
+  | "mcp"
+  | "admin"
+  | "users"
+  | "usage";
 
 export type NavNode = {
   label: string;
@@ -31,30 +46,41 @@ export const appNav: NavSection[] = [
   },
 ];
 
+/**
+ * Settings tree, shared by the profile menu and the settings sidebar so both show the same
+ * hierarchy and icons.
+ */
+export const settingsTree: NavNode[] = [
+  {
+    label: "Account",
+    icon: "account",
+    children: [
+      { label: "Profile", href: "/account/profile", icon: "profile" },
+      { label: "Security", href: "/account/security", icon: "security" },
+    ],
+  },
+  {
+    label: "Connectors",
+    icon: "connectors",
+    children: [
+      { label: "Garmin Connect", href: "/account/connectors", icon: "garmin" },
+      { label: "Coach on Claude (MCP)", href: "/account/mcp", icon: "mcp" },
+    ],
+  },
+  {
+    label: "Admin",
+    icon: "admin",
+    adminOnly: true,
+    children: [
+      { label: "Users & invite codes", href: "/admin/users", icon: "users" },
+      { label: "Coach usage", href: "/admin/usage", icon: "usage" },
+    ],
+  },
+];
+
 export const settingsNav: NavSection[] = [
   { items: [{ label: "Back to app", href: "/dashboard", icon: "back" }] },
-  {
-    title: "Account",
-    items: [
-      { label: "Profile", href: "/account/profile" },
-      { label: "Security", href: "/account/security" },
-    ],
-  },
-  {
-    title: "Data",
-    items: [
-      { label: "Connectors", children: [{ label: "Garmin Connect", href: "/account/connectors" }] },
-      { label: "Coach on Claude (MCP)", href: "/account/mcp" },
-    ],
-  },
-  {
-    title: "Admin",
-    adminOnly: true,
-    items: [
-      { label: "Users & invite codes", href: "/admin/users" },
-      { label: "Coach usage", href: "/admin/usage" },
-    ],
-  },
+  { title: "Settings", items: settingsTree },
 ];
 
 /** Placeholder pages for modules that arrive in later steps. */

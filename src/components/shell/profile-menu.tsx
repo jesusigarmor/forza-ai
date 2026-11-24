@@ -7,6 +7,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
+import { type NavNode, settingsTree } from "./nav";
+import { NAV_ICONS } from "./nav-icons";
 
 export type ShellUser = { name: string; email: string; image?: string | null; role?: string | null };
 
@@ -42,12 +44,12 @@ export function Avatar({ user, size = 22 }: { user: ShellUser; size?: number }) 
 const itemClass = "flex h-[30px] items-center gap-2 rounded-lg px-2.5 text-[13px] text-[#d4d4d4] hover:bg-border";
 const childClass = cn(itemClass, "pl-[34px] text-muted");
 
-type MenuLink = { label: string; href: string };
-
-/** Collapsible group, like the sidebar tree. Opens by default when it contains the current page. */
-function MenuGroup({ label, links, onNavigate }: { label: string; links: MenuLink[]; onNavigate: () => void }) {
+/** Collapsible group with icons, like the sidebar tree. Opens by default when it contains the current page. */
+function MenuGroup({ node, onNavigate }: { node: NavNode; onNavigate: () => void }) {
   const pathname = usePathname();
+  const links = node.children ?? [];
   const [open, setOpen] = useState(() => links.some((l) => l.href === pathname));
+  const GroupIcon = node.icon ? NAV_ICONS[node.icon] : null;
   return (
     <div className="flex flex-col gap-px">
       <button
@@ -66,21 +68,26 @@ function MenuGroup({ label, links, onNavigate }: { label: string; links: MenuLin
         >
           <path d="M8 5v14l9-7z" />
         </svg>
-        {label}
+        {GroupIcon && <GroupIcon className="size-[15px]" aria-hidden="true" />}
+        {node.label}
       </button>
       {open &&
-        links.map((link) => (
-          <Link
-            key={link.href}
-            role="menuitem"
-            href={link.href}
-            onClick={onNavigate}
-            aria-current={link.href === pathname ? "page" : undefined}
-            className={cn(childClass, link.href === pathname && "bg-inner text-foreground")}
-          >
-            {link.label}
-          </Link>
-        ))}
+        links.map((link) => {
+          const Icon = link.icon ? NAV_ICONS[link.icon] : null;
+          return (
+            <Link
+              key={link.href}
+              role="menuitem"
+              href={link.href ?? "#"}
+              onClick={onNavigate}
+              aria-current={link.href === pathname ? "page" : undefined}
+              className={cn(childClass, link.href === pathname && "bg-inner text-foreground")}
+            >
+              {Icon && <Icon className="size-[15px]" aria-hidden="true" />}
+              {link.label}
+            </Link>
+          );
+        })}
     </div>
   );
 }
@@ -184,32 +191,11 @@ export function ProfileMenu({ user, connection }: { user: ShellUser; connection:
               <span className="truncate text-xs text-muted">{user.email}</span>
             </div>
             <div className="my-1 h-px bg-border" />
-            <MenuGroup
-              label="Account"
-              onNavigate={close}
-              links={[
-                { label: "Profile", href: "/account/profile" },
-                { label: "Security", href: "/account/security" },
-              ]}
-            />
-            <MenuGroup
-              label="Connectors"
-              onNavigate={close}
-              links={[
-                { label: "Garmin Connect", href: "/account/connectors" },
-                { label: "Coach on Claude (MCP)", href: "/account/mcp" },
-              ]}
-            />
-            {user.role === "admin" && (
-              <MenuGroup
-                label="Admin"
-                onNavigate={close}
-                links={[
-                  { label: "Users & invite codes", href: "/admin/users" },
-                  { label: "Coach usage", href: "/admin/usage" },
-                ]}
-              />
-            )}
+            {settingsTree
+              .filter((node) => !node.adminOnly || user.role === "admin")
+              .map((node) => (
+                <MenuGroup key={node.label} node={node} onNavigate={close} />
+              ))}
             <div className="my-1 h-px bg-border" />
             <button type="button" role="menuitem" onClick={signOut} className={cn(itemClass, "w-full")}>
               <LogOut className="size-[15px]" />
