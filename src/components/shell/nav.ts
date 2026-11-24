@@ -87,6 +87,5 @@ export const settingsNav: NavSection[] = [
 export const upcoming: Record<string, { title: string; trail: string[]; step: string }> = {
   suggestions: { title: "Suggestions", trail: ["Suggestions"], step: "Plans & workouts" },
   plans: { title: "Plans", trail: ["Plans"], step: "Plans & workouts" },
-  "account/mcp": { title: "Coach on Claude (MCP)", trail: ["Settings", "Coach on Claude"], step: "Chat + MCP" },
   "admin/usage": { title: "Coach usage", trail: ["Admin", "Coach usage"], step: "Chat + MCP" },
 };

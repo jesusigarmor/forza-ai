@@ -1,10 +1,25 @@
+import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { admin } from "better-auth/plugins";
+import { admin, jwt } from "better-auth/plugins";
 import { getDb } from "../db/client";
-import { account, rateLimit, session, user, verification } from "../db/schema";
+import {
+  account,
+  jwks,
+  oauthAccessToken,
+  oauthClient,
+  oauthClientAssertion,
+  oauthClientResource,
+  oauthConsent,
+  oauthRefreshToken,
+  oauthResource,
+  rateLimit,
+  session,
+  user,
+  verification,
+} from "../db/schema";
 import { serverEnv } from "../env";
 import { verifySigned } from "../lib/tokens";
 import { attachInviteToUser, claimInvite, INVITE_COOKIE } from "../services/invites";
@@ -19,6 +34,11 @@ function inviteIdFromContext(ctx: HookContext, secret: string): string | null {
   return verifySigned(ctx?.getCookie(INVITE_COOKIE), secret);
 }
 
+/** The MCP server URL, which is also the audience every MCP access token is bound to. */
+export function mcpResource(baseUrl: string) {
+  return `${baseUrl.replace(/\/$/, "")}/api/mcp`;
+}
+
 function createAuth() {
   const env = serverEnv();
 
@@ -28,7 +48,22 @@ function createAuth() {
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(getDb(), {
       provider: "pg",
-      schema: { user, session, account, verification, rateLimit },
+      schema: {
+        user,
+        session,
+        account,
+        verification,
+        rateLimit,
+        // OAuth 2.1 provider for MCP clients
+        jwks,
+        oauthClient,
+        oauthResource,
+        oauthClientResource,
+        oauthRefreshToken,
+        oauthAccessToken,
+        oauthConsent,
+        oauthClientAssertion,
+      },
     }),
     emailAndPassword: {
       enabled: true,
@@ -76,7 +111,24 @@ function createAuth() {
         },
       },
     },
-    plugins: [admin(), nextCookies()],
+    plugins: [
+      admin(),
+      // MCP: Forza is an OAuth 2.1 authorization server, so Claude (Code, Desktop, claude.ai) can sign in
+      // as the user and call /api/mcp. Tokens are JWTs bound to the MCP resource.
+      jwt(),
+      mcp({
+        loginPage: "/login",
+        consentPage: "/consent",
+        resource: mcpResource(env.BETTER_AUTH_URL),
+        // MCP clients register themselves (RFC 7591); the user still signs in and approves each one.
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        // Desktop and CLI clients (Claude Code) receive the code on a local http callback; allow http only
+        // on loopback hosts, never on the network.
+        allowInsecureRedirectUri: (url) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),
+      }),
+      nextCookies(),
+    ],
   });
 }
 

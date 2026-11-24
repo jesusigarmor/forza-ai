@@ -78,6 +78,13 @@
       "when": 1795511630838,
       "tag": "0010_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795520555464,
+      "tag": "0011_oauth_mcp",
+      "breakpoints": true
     }
   ]
 }

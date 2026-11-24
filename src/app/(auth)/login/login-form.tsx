@@ -28,7 +28,7 @@ export function LoginForm({ next, googleEnabled }: { next: string; googleEnabled
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError(undefined);
-    const { error: signInError } = await authClient.signIn.email({
+    const { data, error: signInError } = await authClient.signIn.email({
       email: String(form.get("email")),
       password: String(form.get("password")),
     });
@@ -37,6 +37,9 @@ export function LoginForm({ next, googleEnabled }: { next: string; googleEnabled
       setError(signInError.message ?? "Couldn't sign you in. Check your email and password.");
       return;
     }
+    // During an MCP client's sign-in, Better Auth answers with a redirect back into the OAuth flow
+    // and the auth client follows it; only navigate ourselves for a normal sign-in.
+    if (data && "redirect" in data && data.redirect) return;
     router.push(next);
     router.refresh();
   }
