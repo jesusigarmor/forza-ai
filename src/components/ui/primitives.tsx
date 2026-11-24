@@ -56,36 +56,6 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   );
 }
 
-/**
- * Pill-shaped select with its own chevron (the native arrow is hidden so it never touches the edge).
- * `prefix` renders a muted label inside the pill; clicking anywhere on the pill opens the menu.
- */
-export function Select({ className, prefix, ...props }: ComponentProps<"select"> & { prefix?: string }) {
-  return (
-    <span className={cn("relative inline-flex h-9 items-center text-[13px]", className)}>
-      {prefix && <span className="pointer-events-none absolute left-4 text-muted">{prefix}</span>}
-      <select
-        className={cn(
-          "h-full w-full cursor-pointer appearance-none rounded-full border border-border-strong bg-card pr-10 text-foreground hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50",
-          prefix ? "pl-[4.75rem]" : "pl-4",
-        )}
-        {...props}
-      />
-      <svg
-        className="pointer-events-none absolute right-3.5 size-4 text-muted"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        aria-hidden="true"
-      >
-        <path d="M6 9l6 6 6-6" />
-      </svg>
-    </span>
-  );
-}
-
 export function FormError({ children }: { children?: ReactNode }) {
   if (!children) return null;
   return (

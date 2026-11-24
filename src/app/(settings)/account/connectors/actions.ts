@@ -38,9 +38,8 @@ export async function syncNowAction() {
 
 const HISTORY_OPTIONS = [365, 730, 1825] as const;
 
-export async function setHistoryDepthAction(formData: FormData) {
+export async function setHistoryDepthAction(days: number) {
   const { user } = await requireUser();
-  const days = Number(formData.get("historyDays"));
   if (!HISTORY_OPTIONS.includes(days as (typeof HISTORY_OPTIONS)[number])) return;
   await getDb()
     .update(connection)

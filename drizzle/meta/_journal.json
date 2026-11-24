@@ -43,6 +43,13 @@
       "when": 1795500011841,
       "tag": "0005_garmin_data_and_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795500888788,
+      "tag": "0006_user_view_pref",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Card, Inner, PageHeader, Tag } from "@/components/ui/primitives";
+import { Card, Inner, PageHeader } from "@/components/ui/primitives";
 import { requireUser } from "@/server/auth/session";
 import { hasPasswordLogin } from "@/server/services/users";
 import { ChangePasswordForm, SignOutOthersButton } from "./security-forms";
@@ -15,9 +15,13 @@ export default async function SecurityPage() {
       <PageHeader trail={["Account", "Security"]} />
       <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-6 py-8">
         <Card className="flex flex-col gap-4 p-[22px]">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="flex-1 text-[26px] font-semibold tracking-[-0.02em]">Password</h1>
-            <Tag tone={hasPassword ? "success" : "neutral"}>{hasPassword ? "Password set" : "Google only"}</Tag>
+          <div className="flex flex-col">
+            <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Password</h1>
+            <p className="text-[13px] text-muted">
+              {hasPassword
+                ? "You can sign in with your email and password. Change it here."
+                : "You sign in with Google only."}
+            </p>
           </div>
           {hasPassword ? (
             <ChangePasswordForm />

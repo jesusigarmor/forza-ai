@@ -347,3 +347,37 @@ export async function deleteSyncedData(userId: string) {
     db.delete(syncRun).where(eq(syncRun.userId, userId)),
   ]);
 }
+
+export async function getSyncHistory(userId: string, page: number, pageSize = 50) {
+  const db = getDb();
+  const [runs, [total]] = await Promise.all([
+    db
+      .select({
+        id: syncRun.id,
+        kind: syncRun.kind,
+        status: syncRun.status,
+        plan: syncRun.plan,
+        chunksDone: syncRun.chunksDone,
+        itemsSynced: syncRun.itemsSynced,
+        error: syncRun.error,
+        startedAt: syncRun.startedAt,
+        finishedAt: syncRun.finishedAt,
+      })
+      .from(syncRun)
+      .where(eq(syncRun.userId, userId))
+      .orderBy(desc(syncRun.startedAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db.select({ n: sql<number>`count(*)::int` }).from(syncRun).where(eq(syncRun.userId, userId)),
+  ]);
+  return {
+    total: total?.n ?? 0,
+    runs: runs.map(({ plan, ...run }) => {
+      const dates = plan
+        .filter((c) => c.type !== "hr_zones")
+        .flatMap((c) => [c.from, c.to])
+        .sort();
+      return { ...run, chunks: plan.length, from: dates[0] ?? null, to: dates.at(-1) ?? null };
+    }),
+  };
+}

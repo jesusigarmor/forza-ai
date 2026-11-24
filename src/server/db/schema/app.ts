@@ -1,5 +1,16 @@
 /** Forza's own tables (not managed by Better Auth). */
-import { index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 export const userRoles = ["user", "admin"] as const;
@@ -90,4 +101,21 @@ export const connection = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [uniqueIndex("connection_user_provider_idx").on(t.userId, t.provider)],
+);
+
+/** Per-user, per-table display options (visible columns, grouping, density). */
+export const userViewPref = pgTable(
+  "user_view_pref",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    tableKey: text("table_key").notNull(),
+    prefs: jsonb("prefs").$type<Record<string, unknown>>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.tableKey] })],
 );

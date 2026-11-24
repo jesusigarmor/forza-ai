@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/primitives";
+import { Select } from "@/components/ui/select";
 import { setHistoryDepthAction, syncNowAction } from "./actions";
 
 export type SyncStatusView = {
@@ -86,28 +86,24 @@ export function SyncPanel({ initial, historyDays }: { initial: SyncStatusView | 
         >
           {running ? "Syncing…" : pending ? "Starting…" : "Sync now"}
         </Button>
-        <form
-          action={(formData) =>
+        <Select
+          id="history-days"
+          prefix="History"
+          aria-label="History to import"
+          defaultValue={String(historyDays)}
+          disabled={running || pending}
+          onValueChange={(value) =>
             startTransition(async () => {
-              await setHistoryDepthAction(formData);
+              await setHistoryDepthAction(Number(value));
               router.refresh();
             })
           }
-        >
-          <Select
-            id="history-days"
-            name="historyDays"
-            prefix="History"
-            aria-label="History to import"
-            defaultValue={String(historyDays)}
-            disabled={running || pending}
-            onChange={(e) => e.currentTarget.form?.requestSubmit()}
-          >
-            <option value="365">Last year</option>
-            <option value="730">Last 2 years</option>
-            <option value="1825">Last 5 years</option>
-          </Select>
-        </form>
+          options={[
+            { value: "365", label: "Last year" },
+            { value: "730", label: "Last 2 years" },
+            { value: "1825", label: "Last 5 years" },
+          ]}
+        />
       </div>
     </div>
   );

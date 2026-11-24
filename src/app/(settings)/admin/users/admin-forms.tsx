@@ -2,7 +2,8 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, FormError, Inner, Input, Label, Select } from "@/components/ui/primitives";
+import { Card, FormError, Inner, Input, Label } from "@/components/ui/primitives";
+import { Select } from "@/components/ui/select";
 import { type CreateInviteState, createInvite, createResetLink } from "./actions";
 
 function CopyButton({ text }: { text: string }) {
@@ -38,10 +39,15 @@ export function CreateInviteForm() {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="invite-role">Role</Label>
-          <Select id="invite-role" name="role" defaultValue="user" className="h-10">
-            <option value="user">User</option>
-            <option value="admin">Admin</option>
-          </Select>
+          <Select
+            id="invite-role"
+            name="role"
+            defaultValue="user"
+            options={[
+              { value: "user", label: "User" },
+              { value: "admin", label: "Admin" },
+            ]}
+          />
         </div>
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Creating…" : "Create invite code"}
