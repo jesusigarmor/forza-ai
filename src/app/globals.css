@@ -50,7 +50,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-foreground);
-  outline-offset: 2px;
+/* In the base layer so components can opt out with outline-none (e.g. the chat box, which shows
+   focus with its own border). Outside a layer it would beat every utility class. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-foreground);
+    outline-offset: 2px;
+  }
 }
