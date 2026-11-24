@@ -71,6 +71,13 @@
       "when": 1795506003383,
       "tag": "0009_coach_training",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795511630838,
+      "tag": "0010_chat",
+      "breakpoints": true
     }
   ]
 }

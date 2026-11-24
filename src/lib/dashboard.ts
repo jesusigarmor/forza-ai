@@ -339,6 +339,15 @@ export function buildSummary(s: SummaryInput): string {
   return parts.join(" ");
 }
 
+/** Short range names for chips and menus. */
+export const RANGE_SHORT: Record<DashboardRange, string> = {
+  "7d": "7 days",
+  "4w": "4 weeks",
+  "12w": "12 weeks",
+  "6m": "6 months",
+  "1y": "1 year",
+};
+
 export const RANGE_PHRASE: Record<DashboardRange, string> = {
   "7d": "last 7 days",
   "4w": "last 4 weeks",

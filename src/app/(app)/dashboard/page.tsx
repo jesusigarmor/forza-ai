@@ -1,8 +1,8 @@
 import { Zap } from "lucide-react";
 import type { Metadata } from "next";
 import { Fragment, Suspense } from "react";
+import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
 import { KpiCard } from "@/components/dashboard/kpi-card";
-import { RangeSelector } from "@/components/dashboard/range-selector";
 import { PageHeader } from "@/components/ui/primitives";
 import { ViewChips } from "@/components/ui/view-chips";
 import {
@@ -15,6 +15,7 @@ import {
   PREVIOUS_PHRASE,
   RANGE_DAYS,
   RANGE_PHRASE,
+  RANGE_SHORT,
   readiness,
   recoverySignals,
   type Trend,
@@ -352,12 +353,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   icon:
                     v === "trophies" ? <Zap className="size-3.5 fill-info text-info" aria-hidden="true" /> : undefined,
                   href: dashHref(params, { view: v === "general" ? null : v }),
+                  detail: v === "trophies" ? (sp.period === "year" ? "This year" : "All time") : RANGE_SHORT[range],
                 })),
               },
             ]}
           />
         }
-        actions={view === "trophies" ? undefined : <RangeSelector value={range} onSave={saveDashboardRange} />}
+        actions={
+          <DashboardFilters
+            view={view}
+            range={range}
+            period={sp.period === "year" ? "year" : "all"}
+            onSaveRange={saveDashboardRange}
+          />
+        }
       />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:px-6">

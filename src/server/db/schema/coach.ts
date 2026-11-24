@@ -2,7 +2,7 @@
  * Coach (LLM) data: every model call is logged in llm_usage (cost and the monthly budget),
  * and the dashboard summary is cached per user and range in coach_summary.
  */
-import { index, integer, jsonb, pgTable, primaryKey, real, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, primaryKey, real, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 export const llmUsage = pgTable(
@@ -14,6 +14,8 @@ export const llmUsage = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** What made the call, e.g. "dashboard_summary" or "chat" */
     feature: text("feature").notNull(),
+    /** Chat calls: the conversation they belong to */
+    conversationId: uuid("conversation_id"),
     model: text("model").notNull(),
     inputTokens: integer("input_tokens").notNull(),
     outputTokens: integer("output_tokens").notNull(),
@@ -48,4 +50,35 @@ export const coachSummary = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.range] })],
+);
+
+/** A chat with the coach. Owned by our tables (sidebar, paging, account deletion). */
+export const conversation = pgTable(
+  "conversation",
+  {
+    id: uuid("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("conversation_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+/** Chat messages exactly as the UI shows them (AI SDK UIMessage: role + parts). Append-only. */
+export const message = pgTable(
+  "message",
+  {
+    id: text("id").primaryKey(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    role: text("role", { enum: ["user", "assistant", "system"] }).notNull(),
+    parts: jsonb("parts").$type<unknown[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("message_conversation_position_idx").on(t.conversationId, t.position)],
 );

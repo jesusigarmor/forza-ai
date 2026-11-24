@@ -4,11 +4,10 @@ import { RaceButtons } from "@/components/dashboard/race-buttons";
 import { sportTone } from "@/components/data-table/activities-table";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Card, Tag } from "@/components/ui/primitives";
-import { cn } from "@/lib/cn";
 import { formatDay, formatDistance, formatDuration, formatPace, sportLabel, type Units } from "@/lib/format";
 import { getPersonalBests, getRaces } from "@/server/services/dashboard";
 import { setRaceAction } from "./actions";
-import { type DashParams, dashHref } from "./shared";
+import type { DashParams } from "./shared";
 
 const SPORTS = ["run", "bike", "swim"] as const;
 const activityHref = (id: number) => `/data/activities?selected=${id}&range=all`;
@@ -30,23 +29,9 @@ export async function TrophiesTab({ userId, params, units }: { userId: string; p
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col">
           <h2 className="text-lg font-semibold">Personal bests</h2>
-          <span className="text-xs text-muted">Pick a record to see your best and your top 5 attempts</span>
-        </div>
-        <div className="flex gap-0.5 rounded-full border border-border bg-card p-[3px]">
-          {(["all", "year"] as const).map((p) => (
-            <Link
-              key={p}
-              href={dashHref(params, { period: p === "all" ? null : "year" })}
-              scroll={false}
-              aria-current={period === p ? "true" : undefined}
-              className={cn(
-                "flex h-[26px] items-center rounded-full px-3 text-xs",
-                period === p ? "bg-border-strong text-foreground" : "text-muted hover:text-foreground",
-              )}
-            >
-              {p === "all" ? "All time" : "This year"}
-            </Link>
-          ))}
+          <span className="text-xs text-muted">
+            {period === "year" ? "This year" : "All time"} · pick a record to see your best and your top 5 attempts
+          </span>
         </div>
       </div>
 

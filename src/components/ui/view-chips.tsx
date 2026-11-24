@@ -38,6 +38,7 @@ export function ViewChips({
                 >
                   {v.icon}
                   {g.label ?? v.label}
+                  {v.detail && v.key === current && <span className="text-muted">: {v.detail}</span>}
                 </Link>
               ))}
             </Fragment>

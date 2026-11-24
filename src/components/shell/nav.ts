@@ -85,7 +85,6 @@ export const settingsNav: NavSection[] = [
 
 /** Placeholder pages for modules that arrive in later steps. */
 export const upcoming: Record<string, { title: string; trail: string[]; step: string }> = {
-  coach: { title: "Coach", trail: ["Coach"], step: "Chat + MCP" },
   suggestions: { title: "Suggestions", trail: ["Suggestions"], step: "Plans & workouts" },
   plans: { title: "Plans", trail: ["Plans"], step: "Plans & workouts" },
   "account/mcp": { title: "Coach on Claude (MCP)", trail: ["Settings", "Coach on Claude"], step: "Chat + MCP" },
