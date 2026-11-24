@@ -2,7 +2,7 @@
 
 import { ChevronsUpDown, LogOut } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { authClient } from "@/lib/auth-client";
@@ -42,24 +42,57 @@ export function Avatar({ user, size = 22 }: { user: ShellUser; size?: number }) 
 const itemClass = "flex h-[30px] items-center gap-2 rounded-lg px-2.5 text-[13px] text-[#d4d4d4] hover:bg-border";
 const childClass = cn(itemClass, "pl-[34px] text-muted");
 
-function Group({ label }: { label: string }) {
+type MenuLink = { label: string; href: string };
+
+/** Collapsible group, like the sidebar tree. Opens by default when it contains the current page. */
+function MenuGroup({ label, links, onNavigate }: { label: string; links: MenuLink[]; onNavigate: () => void }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(() => links.some((l) => l.href === pathname));
   return (
-    <span className={cn(itemClass, "hover:bg-transparent")}>
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="#8A8A8A" aria-hidden="true">
-        <path d="M5 8h14l-7 9z" />
-      </svg>
-      {label}
-    </span>
+    <div className="flex flex-col gap-px">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={cn(itemClass, "w-full", open && "text-foreground")}
+      >
+        <svg
+          width="10"
+          height="10"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+          className={cn("shrink-0 text-subtle transition-transform", open && "rotate-90")}
+        >
+          <path d="M8 5v14l9-7z" />
+        </svg>
+        {label}
+      </button>
+      {open &&
+        links.map((link) => (
+          <Link
+            key={link.href}
+            role="menuitem"
+            href={link.href}
+            onClick={onNavigate}
+            aria-current={link.href === pathname ? "page" : undefined}
+            className={cn(childClass, link.href === pathname && "bg-inner text-foreground")}
+          >
+            {link.label}
+          </Link>
+        ))}
+    </div>
   );
 }
 
-export type ShellConnection = { label: string; tone: "success" | "warning" | "danger" | "neutral" };
+export type ShellConnection = { label: string; tone: "success" | "warning" | "danger" | "neutral" | "info" };
 
 const toneDot: Record<ShellConnection["tone"], string> = {
   success: "bg-success",
   warning: "bg-warning",
   danger: "bg-danger",
   neutral: "bg-subtle",
+  info: "bg-info",
 };
 
 const MENU_GAP = 6;
@@ -151,27 +184,31 @@ export function ProfileMenu({ user, connection }: { user: ShellUser; connection:
               <span className="truncate text-xs text-muted">{user.email}</span>
             </div>
             <div className="my-1 h-px bg-border" />
-            <Group label="Account" />
-            <Link role="menuitem" href="/account/profile" className={childClass} onClick={close}>
-              Profile
-            </Link>
-            <Link role="menuitem" href="/account/security" className={childClass} onClick={close}>
-              Security
-            </Link>
-            <Group label="Connectors" />
-            <Link role="menuitem" href="/account/connectors" className={childClass} onClick={close}>
-              Garmin Connect
-            </Link>
-            <Link role="menuitem" href="/account/mcp" className={childClass} onClick={close}>
-              Coach on Claude (MCP)
-            </Link>
+            <MenuGroup
+              label="Account"
+              onNavigate={close}
+              links={[
+                { label: "Profile", href: "/account/profile" },
+                { label: "Security", href: "/account/security" },
+              ]}
+            />
+            <MenuGroup
+              label="Connectors"
+              onNavigate={close}
+              links={[
+                { label: "Garmin Connect", href: "/account/connectors" },
+                { label: "Coach on Claude (MCP)", href: "/account/mcp" },
+              ]}
+            />
             {user.role === "admin" && (
-              <>
-                <Group label="Admin" />
-                <Link role="menuitem" href="/admin/users" className={childClass} onClick={close}>
-                  Users & invite codes
-                </Link>
-              </>
+              <MenuGroup
+                label="Admin"
+                onNavigate={close}
+                links={[
+                  { label: "Users & invite codes", href: "/admin/users" },
+                  { label: "Coach usage", href: "/admin/usage" },
+                ]}
+              />
             )}
             <div className="my-1 h-px bg-border" />
             <button type="button" role="menuitem" onClick={signOut} className={cn(itemClass, "w-full")}>

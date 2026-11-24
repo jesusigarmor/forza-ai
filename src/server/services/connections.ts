@@ -1,8 +1,9 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { connection } from "../db/schema";
+import { getRunningProgress } from "../sync/engine";
 
-export type ConnectionTone = "success" | "warning" | "danger" | "neutral";
+export type ConnectionTone = "success" | "warning" | "danger" | "neutral" | "info";
 export type ConnectionSummary = { label: string; tone: ConnectionTone };
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
@@ -25,6 +26,8 @@ export async function getConnectionSummary(userId: string): Promise<ConnectionSu
     .limit(1);
 
   if (!row) return { label: "Garmin · not connected", tone: "neutral" };
+  const progress = await getRunningProgress(userId);
+  if (progress !== null) return { label: `Garmin · syncing ${progress}%`, tone: "info" };
   if (row.status === "expired") return { label: "Garmin · key expired", tone: "warning" };
   if (row.status === "error") return { label: "Garmin · sync error", tone: "danger" };
   return {

@@ -43,7 +43,7 @@ export async function connectGarmin(userId: string, rawApiKey: string): Promise<
   try {
     token = await exchangeApiKey(apiKey);
     const settings = await getUserSettings(token.accessToken);
-    accountName = settings.displayName ?? null;
+    accountName = settings?.displayName ?? null;
   } catch (error) {
     return { ok: false, error: friendlyError(error) };
   }
@@ -101,6 +101,7 @@ export async function getGarminConnection(userId: string) {
     .select({
       status: connection.status,
       accountName: connection.accountName,
+      historyDays: connection.historyDays,
       lastSyncAt: connection.lastSyncAt,
       error: connection.error,
       createdAt: connection.createdAt,
@@ -111,10 +112,7 @@ export async function getGarminConnection(userId: string) {
   return row ?? null;
 }
 
-/**
- * Removes the connection (and its encrypted key). With deleteData, the user's imported Garmin data
- * is deleted too; the sync tables arrive with the sync step and are cleared here then.
- */
-export async function disconnectGarmin(userId: string, _options: { deleteData: boolean }) {
+/** Removes the connection and its encrypted key. Imported data is handled by the caller. */
+export async function disconnectGarmin(userId: string) {
   await getDb().delete(connection).where(isGarmin(userId));
 }

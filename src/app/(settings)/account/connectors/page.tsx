@@ -2,11 +2,19 @@ import type { Metadata } from "next";
 import { Card, Inner, PageHeader, Tag, type TagTone } from "@/components/ui/primitives";
 import { requireUser } from "@/server/auth/session";
 import { getGarminConnection } from "@/server/services/garmin-connection";
+import { getImportedCounts, getLatestSyncStatus } from "@/server/sync/engine";
 import { ConnectForm, DisconnectPanel } from "./connector-forms";
+import { SyncPanel } from "./sync-panel";
 
 export const metadata: Metadata = { title: "Connectors" };
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const dateTimeFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 const statusTag: Record<string, { tone: TagTone; label: string }> = {
   active: { tone: "success", label: "Active" },
@@ -16,7 +24,11 @@ const statusTag: Record<string, { tone: TagTone; label: string }> = {
 
 export default async function ConnectorsPage() {
   const { user } = await requireUser();
-  const garmin = await getGarminConnection(user.id);
+  const [garmin, syncStatus, counts] = await Promise.all([
+    getGarminConnection(user.id),
+    getLatestSyncStatus(user.id),
+    getImportedCounts(user.id),
+  ]);
   const tag = garmin ? statusTag[garmin.status] : { tone: "neutral" as const, label: "Not connected" };
 
   return (
@@ -47,9 +59,16 @@ export default async function ConnectorsPage() {
                 <div className="h-px bg-[#333]" />
                 <div className="flex justify-between gap-4">
                   <span className="text-muted">Last sync</span>
-                  <span>{garmin.lastSyncAt ? dateFormat.format(garmin.lastSyncAt) : "Not synced yet"}</span>
+                  <span>{garmin.lastSyncAt ? dateTimeFormat.format(garmin.lastSyncAt) : "Not synced yet"}</span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted">Imported</span>
+                  <span>
+                    {counts.activities} activities · {counts.days} days of health data
+                  </span>
                 </div>
               </Inner>
+              {garmin.status === "active" && <SyncPanel initial={syncStatus} historyDays={garmin.historyDays} />}
               <ConnectForm mode={garmin.status === "expired" ? "expired" : "replace"} />
               <DisconnectPanel />
             </>

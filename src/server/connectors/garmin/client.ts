@@ -119,7 +119,7 @@ export async function garminGet<P extends GetPath>(
   accessToken: string,
   path: P,
   params: Params = {},
-): Promise<GarminResponse<P>> {
+): Promise<GarminResponse<P> | null> {
   let resolved: string = path;
   for (const [name, value] of Object.entries(params.path ?? {})) {
     resolved = resolved.replace(`{${name}}`, encodeURIComponent(String(value)));
@@ -135,7 +135,9 @@ export async function garminGet<P extends GetPath>(
   });
   logResponse("data", res);
   if (!res.ok) throw new GarminApiError(`Garmin request failed: GET ${resolved} (${res.status})`, res.status, "data");
-  return (await res.json()) as GarminResponse<P>;
+  // Days without data can come back as 204 or an empty body.
+  const text = res.status === 204 ? "" : await res.text();
+  return text ? (JSON.parse(text) as GarminResponse<P>) : null;
 }
 
 export function getUserSettings(accessToken: string) {

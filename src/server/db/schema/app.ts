@@ -79,6 +79,8 @@ export const connection = pgTable(
     status: text("status", { enum: connectionStatuses }).notNull().default("active"),
     /** Name shown by the provider (Garmin display name), for the user's reference */
     accountName: text("account_name"),
+    /** How far back the backfill goes, in days (user's choice) */
+    historyDays: integer("history_days").notNull().default(365),
     lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
     error: text("error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

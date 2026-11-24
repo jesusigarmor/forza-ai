@@ -32,7 +32,7 @@ export function ProfileForm({ email, initial }: { email: string; initial: Initia
         <Inner className="grid grid-cols-1 gap-4 p-[18px] sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="profile-units">Units</Label>
-            <Select id="profile-units" name="units" defaultValue={initial.units}>
+            <Select id="profile-units" name="units" defaultValue={initial.units} className="w-full">
               <option value="metric">Metric (km, kg)</option>
               <option value="imperial">Imperial (mi, lb)</option>
             </Select>
