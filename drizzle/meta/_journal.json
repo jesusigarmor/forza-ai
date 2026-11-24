@@ -29,6 +29,13 @@
       "when": 1795497381461,
       "tag": "0003_auth_and_core_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795499337053,
+      "tag": "0004_connection_account_and_unique",
+      "breakpoints": true
     }
   ]
 }

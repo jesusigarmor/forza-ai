@@ -1,5 +1,5 @@
 /** Forza's own tables (not managed by Better Auth). */
-import { index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 export const userRoles = ["user", "admin"] as const;
@@ -77,6 +77,8 @@ export const connection = pgTable(
     provider: text("provider", { enum: connectionProviders }).notNull(),
     credentials: jsonb("credentials").$type<{ ciphertext: string }>().notNull(),
     status: text("status", { enum: connectionStatuses }).notNull().default("active"),
+    /** Name shown by the provider (Garmin display name), for the user's reference */
+    accountName: text("account_name"),
     lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
     error: text("error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -85,5 +87,5 @@ export const connection = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [index("connection_user_id_idx").on(t.userId)],
+  (t) => [uniqueIndex("connection_user_provider_idx").on(t.userId, t.provider)],
 );

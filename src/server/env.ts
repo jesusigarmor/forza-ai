@@ -11,6 +11,10 @@ const serverEnvSchema = z.object({
   // Optional: without them, "Continue with Google" is hidden and email + password still works.
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  // Encrypts users' connector credentials. 32 bytes, base64.
+  ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "Must be 32 bytes, base64 (openssl rand -base64 32)"),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
