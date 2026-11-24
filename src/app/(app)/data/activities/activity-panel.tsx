@@ -1,6 +1,7 @@
-import { Expand, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { RaceButtons } from "@/components/dashboard/race-buttons";
 import { sportTone } from "@/components/data-table/activities-table";
 import { LinkButton } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -10,6 +11,8 @@ import { cn } from "@/lib/cn";
 import { formatDistance, formatDuration, formatFullDay, formatNumber, sportLabel, type Units } from "@/lib/format";
 import { METRIC_HELP } from "@/lib/metric-help";
 import { type ActivityDetail, getActivityLiveDetails } from "@/server/services/activities";
+import { getRaceFlag } from "@/server/services/dashboard";
+import { setRaceAction } from "../../dashboard/actions";
 
 const SPLIT_LABEL: Record<string, string> = {
   INTERVAL_ACTIVE: "Active intervals",
@@ -54,20 +57,21 @@ function SectionCard({ section }: { section: MetricSection }) {
 const ZONE_SHADES = ["#404040", "#6b6b6b", "#a3a3a3", "#d4d4d4", "#fafafa"];
 
 /** Stored data (instant, per-sport metrics) + live Garmin details (streamed in). */
-export function ActivityPanel({
+export async function ActivityPanel({
   activity: a,
   units,
   closeHref,
-  expandHref,
   wide = false,
 }: {
   activity: ActivityDetail;
   units: Units;
   closeHref?: string;
-  expandHref?: string;
   wide?: boolean;
 }) {
   const view = buildActivityView(a, units);
+  const endurance = a.sport === "run" || a.sport === "bike" || a.sport === "swim";
+  const garminRace = (a.raw as { eventType?: { typeKey?: string } } | null)?.eventType?.typeKey === "race";
+  const isRace = endurance ? ((await getRaceFlag(a.userId, a.id)) ?? garminRace) : false;
   const zoneTotal = (view.zones ?? []).reduce((sum, z) => sum + z, 0);
   const iconLink =
     "grid size-[30px] place-items-center rounded-full border border-border-strong text-muted hover:text-foreground";
@@ -76,12 +80,8 @@ export function ActivityPanel({
     <div className={cn("flex flex-col gap-3.5", !wide && "p-4")}>
       <div className="flex items-center gap-1.5">
         <Tag tone={sportTone[a.sport]}>{sportLabel[a.sport]}</Tag>
+        {isRace && <Tag tone="warning">Race</Tag>}
         <div className="flex-1" />
-        {expandHref && (
-          <Link href={expandHref} aria-label="Open full page" className={iconLink}>
-            <Expand className="size-3.5" />
-          </Link>
-        )}
         {closeHref && (
           <Link href={closeHref} scroll={false} aria-label="Close" className={iconLink}>
             <X className="size-3.5" />
@@ -171,6 +171,7 @@ export function ActivityPanel({
         <LinkButton href={`https://connect.garmin.com/modern/activity/${a.id}`} variant="outline" target="_blank">
           Open in Garmin Connect
         </LinkButton>
+        {endurance && <RaceButtons activityId={a.id} mode={isRace ? "confirmed" : "none"} onSet={setRaceAction} />}
       </div>
     </div>
   );

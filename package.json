@@ -24,6 +24,7 @@
     "garmin:probe": "tsx scripts/garmin-probe.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.7.0",
     "@tanstack/react-table": "^8.21.3",
     "@upstash/qstash": "^2.12.2",
     "better-auth": "^1.7.27",
@@ -32,6 +33,7 @@
     "pg": "^8.23.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
+    "recharts": "^3.10.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

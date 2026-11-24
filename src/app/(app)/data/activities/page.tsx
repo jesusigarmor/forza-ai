@@ -72,12 +72,7 @@ export default async function ActivitiesPage({
               aria-label="Activity details"
               className="w-full shrink-0 border-separator max-lg:border-t lg:sticky lg:top-0 lg:h-dvh lg:w-[400px] lg:overflow-y-auto lg:border-l"
             >
-              <ActivityPanel
-                activity={selected}
-                units={units}
-                closeHref={closeHref}
-                expandHref={`/data/activities/${selected.id}`}
-              />
+              <ActivityPanel activity={selected} units={units} closeHref={closeHref} />
             </aside>
           )}
         </div>

@@ -65,9 +65,9 @@ export function FormError({ children }: { children?: ReactNode }) {
   );
 }
 
-export function PageHeader({ trail }: { trail: string[] }) {
+export function PageHeader({ trail, actions }: { trail: string[]; actions?: ReactNode }) {
   return (
-    <div className="flex min-h-[52px] items-center gap-2 border-b border-separator px-6 text-[13px]">
+    <div className="flex min-h-[52px] flex-wrap items-center gap-2 border-b border-separator px-6 py-2 text-[13px]">
       {trail.map((part, i) => (
         <span key={part} className="flex items-center gap-2">
           {i > 0 && (
@@ -86,6 +86,7 @@ export function PageHeader({ trail }: { trail: string[] }) {
           <span className={i === trail.length - 1 ? "text-foreground" : "text-muted"}>{part}</span>
         </span>
       ))}
+      {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
     </div>
   );
 }

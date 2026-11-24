@@ -22,15 +22,7 @@ export const appNav: NavSection[] = [
   {
     title: "Workspace",
     items: [
-      {
-        label: "Dashboard",
-        icon: "dashboard",
-        children: [
-          { label: "Overview", href: "/dashboard" },
-          { label: "Training", href: "/dashboard/training" },
-          { label: "Health", href: "/dashboard/health" },
-        ],
-      },
+      { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
       {
         label: "Data",
         icon: "data",
@@ -83,8 +75,6 @@ export const settingsNav: NavSection[] = [
 export const upcoming: Record<string, { title: string; trail: string[]; step: string }> = {
   coach: { title: "Coach", trail: ["Coach"], step: "Chat + MCP" },
   suggestions: { title: "Suggestions", trail: ["Suggestions"], step: "Plans & workouts" },
-  "dashboard/training": { title: "Training", trail: ["Dashboard", "Training"], step: "Dashboard" },
-  "dashboard/health": { title: "Health", trail: ["Dashboard", "Health"], step: "Dashboard" },
   "data/workouts": { title: "Workouts", trail: ["Data", "Workouts"], step: "Plans & workouts" },
   plans: { title: "Plans", trail: ["Plans"], step: "Plans & workouts" },
   "account/mcp": { title: "Coach on Claude (MCP)", trail: ["Settings", "Coach on Claude"], step: "Chat + MCP" },

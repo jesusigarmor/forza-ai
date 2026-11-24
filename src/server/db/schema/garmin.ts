@@ -5,6 +5,7 @@
  */
 import {
   bigint,
+  boolean,
   date,
   index,
   integer,
@@ -201,4 +202,22 @@ export const syncState = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [primaryKey({ columns: [t.userId, t.dataType] })],
+);
+
+/** Race marks: detected from Garmin, suggested by Forza, or set by the user (the user's choice wins). */
+export const activityFlag = pgTable(
+  "activity_flag",
+  {
+    userId: userId(),
+    activityId: bigint("activity_id", { mode: "number" })
+      .notNull()
+      .references(() => activity.id, { onDelete: "cascade" }),
+    isRace: boolean("is_race").notNull(),
+    setBy: text("set_by", { enum: ["garmin", "suggested", "user"] }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.activityId] })],
 );
