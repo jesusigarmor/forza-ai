@@ -15,6 +15,20 @@
       "when": 1776147112338,
       "tag": "0001_add_extended_activity_data",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795497355947,
+      "tag": "0002_drop_legacy_strava_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795497381461,
+      "tag": "0003_auth_and_core_tables",
+      "breakpoints": true
     }
   ]
 }

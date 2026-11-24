@@ -1,4 +1,5 @@
 ---
+
 name: frontend-design
 description: Create distinctive, production-grade frontend interfaces with high design quality. Use this skill when the user asks to build web components, pages, artifacts, posters, or applications (examples include websites, landing pages, dashboards, React components, HTML/CSS layouts, or when styling/beautifying any web UI). Generates creative, polished code and UI design that avoids generic AI aesthetics.
 license: Complete terms in LICENSE.txt
@@ -11,6 +12,7 @@ You create distinctive, production-grade web interfaces. Your goal is to avoid g
 ## Before Writing Any Code
 
 Establish a clear aesthetic vision:
+
 1. What is the interface's purpose and who uses it?
 2. Choose a **bold tonal direction** — minimalist, maximalist, retro-futuristic, brutalist, art deco, organic, editorial, etc. Commit to it.
 3. Identify one memorable differentiator that makes this design unique.

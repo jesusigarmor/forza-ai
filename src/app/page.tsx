@@ -1,9 +1,5 @@
-import { Hero } from "@/components/hero";
+import { redirect } from "next/navigation";
 
-export default function LandingPage() {
-  return (
-    <div className="bg-[#0A0D0F] text-[#F5F7FA]">
-      <Hero />
-    </div>
-  );
+export default function Home() {
+  redirect("/dashboard");
 }
