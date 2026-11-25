@@ -1,6 +1,8 @@
-import { Eye, Sparkles } from "lucide-react";
+import { Eye, MessageCircle, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Inner, Tag } from "@/components/ui/primitives";
+import { askCoachHref } from "@/lib/coach-link";
 import type { DashboardRange, Readiness, TrainingStatus } from "@/lib/dashboard";
 import { RANGE_PHRASE } from "@/lib/dashboard";
 import { type CoachInputs, getCoachSummary } from "@/server/services/coach-summary";
@@ -103,7 +105,16 @@ export async function CoachCard({
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Today today={today} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Today today={today} />
+          <Link
+            href={askCoachHref(`Explain my training status (${status.label}) and plan my next 7 days in detail.`)}
+            className="flex items-center gap-1.5 text-[13px] text-muted hover:text-foreground"
+          >
+            <MessageCircle className="size-3.5" aria-hidden="true" />
+            Talk it through
+          </Link>
+        </div>
         <span className="text-xs text-subtle">
           {s.note ??
             (s.source === "coach"

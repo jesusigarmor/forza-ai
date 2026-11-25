@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/cn";
+import { ToolChart } from "./tool-chart";
 
 export type ConversationItem = { id: string; title: string };
 
@@ -25,12 +26,14 @@ export function CoachWorkspace({
   conversations: initialConversations,
   toolLabels,
   firstName,
+  initialQuestion,
 }: {
   id: string;
   initialMessages: UIMessage[];
   conversations: ConversationItem[];
   toolLabels: Record<string, string>;
   firstName: string;
+  initialQuestion?: string;
 }) {
   const [conversations, setConversations] = useState(initialConversations);
   const [input, setInput] = useState("");
@@ -48,6 +51,15 @@ export function CoachWorkspace({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [messages, status]);
+
+  // "Ask the coach" links open a new chat with their question already sent (once, even in dev's double effects).
+  const askedRef = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount.
+  useEffect(() => {
+    if (askedRef.current || !initialQuestion || messages.length > 0) return;
+    askedRef.current = true;
+    send(initialQuestion);
+  }, []);
 
   function send(text: string) {
     const clean = text.trim();
@@ -236,22 +248,25 @@ function Message({ message, toolLabels }: { message: UIMessage; toolLabels: Reco
           ) : null;
         }
         if (part.type.startsWith("tool-") || part.type === "dynamic-tool") {
-          const tool = part as { type: string; toolName?: string; state?: string };
+          const tool = part as { type: string; toolName?: string; state?: string; output?: unknown };
           const name = tool.toolName ?? tool.type.slice(5);
           const done = tool.state === "output-available";
           const failed = tool.state === "output-error";
           return (
-            <span key={key} className="flex items-center gap-2 text-xs text-muted">
-              {done ? (
-                <Check className="size-3.5" aria-hidden="true" />
-              ) : failed ? (
-                <span aria-hidden="true">!</span>
-              ) : (
-                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-              )}
-              {toolLabels[name] ?? name}
-              {failed && " (failed)"}
-            </span>
+            <div key={key} className="flex flex-col gap-2">
+              <span className="flex items-center gap-2 text-xs text-muted">
+                {done ? (
+                  <Check className="size-3.5" aria-hidden="true" />
+                ) : failed ? (
+                  <span aria-hidden="true">!</span>
+                ) : (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                )}
+                {toolLabels[name] ?? name}
+                {failed && " (failed)"}
+              </span>
+              {done && <ToolChart tool={name} output={tool.output} />}
+            </div>
           );
         }
         return null;

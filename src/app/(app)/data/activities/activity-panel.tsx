@@ -8,6 +8,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { Card, Inner, Tag } from "@/components/ui/primitives";
 import { buildActivityView, type MetricSection } from "@/lib/activity-metrics";
 import { cn } from "@/lib/cn";
+import { askCoachHref } from "@/lib/coach-link";
 import { formatDistance, formatDuration, formatFullDay, formatNumber, sportLabel, type Units } from "@/lib/format";
 import { METRIC_HELP } from "@/lib/metric-help";
 import { type ActivityDetail, getActivityLiveDetails } from "@/server/services/activities";
@@ -167,7 +168,13 @@ export async function ActivityPanel({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <LinkButton href="/coach">Ask the coach</LinkButton>
+        <LinkButton
+          href={askCoachHref(
+            `How did my ${sportLabel[a.sport].toLowerCase()} "${a.name ?? "activity"}" on ${a.localDate} (activity ${a.id}) go, and what does it mean for my training?`,
+          )}
+        >
+          Ask the coach
+        </LinkButton>
         <LinkButton href={`https://connect.garmin.com/modern/activity/${a.id}`} variant="outline" target="_blank">
           Open in Garmin Connect
         </LinkButton>

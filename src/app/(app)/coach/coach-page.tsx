@@ -11,12 +11,15 @@ export async function CoachPage({
   id,
   title,
   messages,
+  initialQuestion,
 }: {
   userId: string;
   firstName: string;
   id: string;
   title?: string;
   messages: UIMessage[];
+  /** From "Ask the coach" links: sent as soon as the chat opens */
+  initialQuestion?: string;
 }) {
   const conversations = await listConversations(userId);
   return (
@@ -29,6 +32,7 @@ export async function CoachPage({
         conversations={conversations.map((c) => ({ id: c.id, title: c.title }))}
         toolLabels={TOOL_ACTIVITY}
         firstName={firstName}
+        initialQuestion={initialQuestion}
       />
     </div>
   );

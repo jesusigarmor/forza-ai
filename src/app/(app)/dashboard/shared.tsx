@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { LinkButton } from "@/components/ui/button";
 import { Card, Inner, Tag } from "@/components/ui/primitives";
@@ -90,11 +90,14 @@ export function DetailPanel({
   title,
   subtitle,
   closeHref,
+  askHref,
   children,
 }: {
   title: string;
   subtitle: string;
   closeHref: string;
+  /** Opens a coach chat about this metric */
+  askHref?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -107,6 +110,15 @@ export function DetailPanel({
           <div className="flex flex-col">
             <h2 className="text-[22px] font-semibold tracking-[-0.02em]">{title}</h2>
             <span className="text-[13px] text-muted">{subtitle}</span>
+            {askHref && (
+              <Link
+                href={askHref}
+                className="mt-2 flex items-center gap-1.5 text-[13px] text-muted hover:text-foreground"
+              >
+                <Sparkles className="size-3.5" aria-hidden="true" />
+                Ask the coach about this
+              </Link>
+            )}
           </div>
           <Link
             href={closeHref}

@@ -57,6 +57,10 @@ const fmt =
   (v: unknown) =>
     typeof v === "number" ? v.toFixed(digits) : String(v ?? "—");
 
+type XMode = "day" | "hour";
+/** Axis/tooltip labels: "12 Nov" for days, "14:00" for hours. */
+const xTick = (x: XMode) => (v: unknown) => (x === "hour" ? `${String(v).padStart(2, "0")}:00` : shortDay(String(v)));
+
 const dayLabel = (weekly?: boolean) => (l: unknown) =>
   weekly ? `Week of ${shortDay(String(l))}` : shortDay(String(l));
 
@@ -119,12 +123,15 @@ export function TrendChart({
   band,
   height = 200,
   domain,
+  x = "day",
 }: {
   data: Array<Record<string, number | string | null>>;
   series: TrendSeries[];
   band?: { low: string; high: string; name: string };
   height?: number;
   domain?: [number | "auto", number | "auto"];
+  /** "day": rows keyed by YYYY-MM-DD in `day`; "hour": rows keyed by hour (0–23) in `hour` */
+  x?: XMode;
 }) {
   const rows: Array<Record<string, unknown>> = band
     ? data.map((d) => ({
@@ -136,11 +143,11 @@ export function TrendChart({
     <Frame height={height}>
       <ComposedChart data={rows} margin={{ top: 4, right: 4, left: -18, bottom: 0 }}>
         {grid}
-        <XAxis dataKey="day" tickFormatter={shortDay} minTickGap={24} {...axis} />
+        <XAxis dataKey={x} tickFormatter={xTick(x)} minTickGap={24} {...axis} />
         <YAxis {...axis} domain={domain ?? ["auto", "auto"]} />
         <Tooltip
           {...tooltipStyle}
-          labelFormatter={(l) => shortDay(String(l))}
+          labelFormatter={xTick(x)}
           formatter={(v, n) => {
             const s = series.find((x) => x.name === n);
             const name = String(n ?? "");
@@ -174,6 +181,8 @@ export function DailyBars({
   unit = "",
   digits = 0,
   weekly,
+  x = "day",
+  height,
 }: {
   data: Array<Record<string, number | string | null>>;
   dataKey: string;
@@ -182,16 +191,18 @@ export function DailyBars({
   digits?: number;
   /** Rows are weekly averages (long ranges) */
   weekly?: boolean;
+  x?: XMode;
+  height?: number;
 }) {
   return (
-    <Frame>
+    <Frame height={height}>
       <BarChart data={data} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
         {grid}
-        <XAxis dataKey="day" tickFormatter={shortDay} minTickGap={24} {...axis} />
+        <XAxis dataKey={x} tickFormatter={xTick(x)} minTickGap={24} {...axis} />
         <YAxis {...axis} />
         <Tooltip
           {...tooltipStyle}
-          labelFormatter={dayLabel(weekly)}
+          labelFormatter={x === "hour" ? xTick(x) : dayLabel(weekly)}
           formatter={(v) => [`${fmt(digits)(v)}${unit}`, weekly ? `${name} (daily avg)` : name]}
         />
         <Bar dataKey={dataKey} name={name} fill="#a3a3a3" radius={[3, 3, 0, 0]} maxBarSize={14} />

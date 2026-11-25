@@ -1,5 +1,6 @@
 import { AreaTrend, DailyBars, StackedBars, TrendChart, VolumeChart, ZoneRadar } from "@/components/charts/charts";
 import { SegmentedBar } from "@/components/charts/segmented-bar";
+import { askCoachHref } from "@/lib/coach-link";
 import {
   compare,
   type DashboardRange,
@@ -49,6 +50,20 @@ const TITLES: Record<DetailKey, string> = {
   vo2: "VO2 max",
 };
 
+/** The question each panel's "Ask the coach" link starts a chat with. */
+const ASK: Record<DetailKey, string> = {
+  sleep: "How is my sleep affecting my training, and what should I change?",
+  hrv: "What is my HRV telling me about my recovery and training?",
+  stress: "How is my stress level affecting my training and recovery?",
+  bodyBattery: "Am I recharging enough between sessions? What does my Body Battery say?",
+  restingHr: "What does my resting heart rate trend say about fatigue and fitness?",
+  steps: "Is my daily activity outside training helping or hurting my recovery?",
+  load: "Is my training load right? Should I push, hold or back off next week?",
+  trainingTime: "Is my training time and sport mix right for getting fitter?",
+  zones: "Is my intensity mix right? Am I doing enough easy and hard work?",
+  vo2: "Is my aerobic fitness improving, and how do I keep it going up?",
+};
+
 const hours = (h: number) => formatHours(h * 3600);
 const num = (v: number | null | undefined, digits = 0, unit = "") => (v == null ? "—" : `${v.toFixed(digits)}${unit}`);
 const before = (v: string) => `Before: ${v}`;
@@ -84,7 +99,12 @@ export async function Detail({
 }) {
   const subtitle = `${RANGE_PHRASE[range].replace(/^./, (c) => c.toUpperCase())} vs ${PREVIOUS_PHRASE[range]}`;
   return (
-    <DetailPanel title={TITLES[detail]} subtitle={subtitle} closeHref={closeHref}>
+    <DetailPanel
+      title={TITLES[detail]}
+      subtitle={subtitle}
+      closeHref={closeHref}
+      askHref={askCoachHref(`${ASK[detail]} Look at the ${RANGE_PHRASE[range]}.`)}
+    >
       <DetailBody detail={detail} userId={userId} days={days} facts={facts} />
     </DetailPanel>
   );

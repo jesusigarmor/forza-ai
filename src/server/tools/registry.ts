@@ -11,6 +11,7 @@ import {
   vo2maxHistory,
 } from "../services/coach-data";
 import { getPersonalBests, getRaces } from "../services/dashboard";
+import { activitySplits, bodyBatteryDay, heartRateDay } from "../services/garmin-live";
 import { getAthleteProfile } from "../services/users";
 import { getLatestSyncStatus } from "../sync/engine";
 
@@ -149,6 +150,30 @@ export const TOOLS = [
         status: r.status,
         personal_record: r.isPr,
       })),
+  }),
+  defineTool({
+    name: "get_heart_rate_day",
+    activity: "Checking your heart rate",
+    description:
+      "Live from Garmin: one day's heart rate hour by hour (average and max per hour), plus resting, min and max HR and the 7-day resting average. Use to look at a specific day, e.g. a hard session or a restless night.",
+    schema: z.object({ date: isoDate.describe("Day (YYYY-MM-DD)") }),
+    handler: (userId, { date }) => heartRateDay(userId, date),
+  }),
+  defineTool({
+    name: "get_body_battery_day",
+    activity: "Checking your Body Battery",
+    description:
+      "Live from Garmin: one day's Body Battery hour by hour, how much was charged and drained, and the events that moved it (sleep, activities, stress).",
+    schema: z.object({ date: isoDate.describe("Day (YYYY-MM-DD)") }),
+    handler: (userId, { date }) => bodyBatteryDay(userId, date),
+  }),
+  defineTool({
+    name: "get_activity_splits",
+    activity: "Loading the splits",
+    description:
+      "Live from Garmin: split summaries of one activity (by id from get_activities), e.g. intervals vs recovery, with distance, duration and heart rate; plus temperature, perceived effort and feel when recorded.",
+    schema: z.object({ activityId: z.number().int().describe("Activity id from get_activities") }),
+    handler: (userId, { activityId }) => activitySplits(userId, activityId),
   }),
   defineTool({
     name: "get_sync_status",
