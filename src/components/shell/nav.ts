@@ -41,7 +41,7 @@ export const appNav: NavSection[] = [
     items: [
       { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
       { label: "Data", href: "/data/activities", icon: "data", match: "/data" },
-      { label: "Plans", icon: "plans", children: [{ label: "All plans", href: "/plans" }] },
+      { label: "Plans", href: "/plans", icon: "plans", match: "/plans" },
     ],
   },
 ];
@@ -86,6 +86,5 @@ export const settingsNav: NavSection[] = [
 /** Placeholder pages for modules that arrive in later steps. */
 export const upcoming: Record<string, { title: string; trail: string[]; step: string }> = {
   suggestions: { title: "Suggestions", trail: ["Suggestions"], step: "Plans & workouts" },
-  plans: { title: "Plans", trail: ["Plans"], step: "Plans & workouts" },
   "admin/usage": { title: "Coach usage", trail: ["Admin", "Coach usage"], step: "Chat + MCP" },
 };

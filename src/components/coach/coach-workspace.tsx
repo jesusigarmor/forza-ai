@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/cn";
+import { planSchema } from "@/lib/plans";
+import { PlanCard } from "../plans/plan-card";
 import { ToolChart } from "./tool-chart";
 
 export type ConversationItem = { id: string; title: string };
@@ -137,7 +139,7 @@ export function CoachWorkspace({
                 </div>
               </div>
             ) : (
-              messages.map((m) => <Message key={m.id} message={m} toolLabels={toolLabels} />)
+              messages.map((m) => <Message key={m.id} message={m} toolLabels={toolLabels} conversationId={id} />)
             )}
             {status === "submitted" && (
               <span className="flex items-center gap-2 text-[13px] text-muted">
@@ -225,7 +227,23 @@ function readError(error: Error) {
   return error.message || "Something went wrong. Try again.";
 }
 
-function Message({ message, toolLabels }: { message: UIMessage; toolLabels: Record<string, string> }) {
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function Message({
+  message,
+  toolLabels,
+  conversationId,
+}: {
+  message: UIMessage;
+  toolLabels: Record<string, string>;
+  conversationId: string;
+}) {
   if (message.role === "user") {
     const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
     return (
@@ -248,8 +266,22 @@ function Message({ message, toolLabels }: { message: UIMessage; toolLabels: Reco
           ) : null;
         }
         if (part.type.startsWith("tool-") || part.type === "dynamic-tool") {
-          const tool = part as { type: string; toolName?: string; state?: string; output?: unknown };
+          const tool = part as { type: string; toolName?: string; state?: string; input?: unknown; output?: unknown };
           const name = tool.toolName ?? tool.type.slice(5);
+          if (name === "propose_plan") {
+            const plan = planSchema.safeParse(tool.input);
+            if (!plan.success) return null;
+            const out = typeof tool.output === "string" ? safeJson(tool.output) : tool.output;
+            return (
+              <PlanCard
+                key={key}
+                plan={plan.data}
+                state={tool.state}
+                ok={(out as { status?: string } | null)?.status === "ok"}
+                conversationId={conversationId}
+              />
+            );
+          }
           const done = tool.state === "output-available";
           const failed = tool.state === "output-error";
           return (
