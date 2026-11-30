@@ -1,21 +1,38 @@
 @import "tailwindcss";
 
+/*
+ * Forza design tokens (approved mockups): monochrome dark like shadcn/ui,
+ * color only on tag dots. Use them as Tailwind utilities, e.g. bg-card, text-muted.
+ */
 @theme {
-  --color-background: #0A0D0F;
-  --color-surface: rgba(255, 255, 255, 0.04);
-  --color-surface-hover: rgba(255, 255, 255, 0.07);
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-subtle: rgba(255, 255, 255, 0.04);
-  --color-text-primary: #F5F7FA;
-  --color-text-secondary: #9BA3AF;
-  --color-text-muted: #6B7280;
-  --color-accent: #F5F7FA;
-  --color-accent-hover: #ffffff;
-  --color-accent-glow: rgba(255, 255, 255, 0.06);
-  --color-run: #10b981;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: #0a0a0a;
+  --color-card: #171717;
+  --color-inner: #212121;
+  --color-hover: #1f1f1f;
+  --color-border: #262626;
+  --color-border-strong: #2e2e2e;
+  --color-separator: #1f1f1f;
+  --color-foreground: #fafafa;
+  --color-muted: #a1a1a1;
+  --color-subtle: #8a8a8a;
+  --color-primary: #fafafa;
+  --color-primary-foreground: #171717;
+
+  /* Tag dots only */
+  --color-run: #22c55e;
   --color-bike: #f59e0b;
-  --color-swim: #0ea5e9;
-  --color-rest: #52525b;
+  --color-swim: #38bdf8;
+  --color-strength: #a78bfa;
+  --color-success: #22c55e;
+  --color-warning: #eab308;
+  --color-danger: #ef4444;
+  --color-danger-soft: #fca5a5;
+  --color-info: #60a5fa;
+
+  --radius-card: 16px;
+  --radius-inner: 12px;
 }
 
 html {
@@ -24,38 +41,20 @@ html {
 
 body {
   background: var(--color-background);
-  color: var(--color-text-primary);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-@keyframes page-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-.animate-page-enter {
-  animation: page-enter 0.18s ease-out both;
-}
-
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
-@keyframes pulse-dot {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
-}
-
-.animate-blink {
-  animation: blink 1s step-end infinite;
-}
-
-.animate-pulse-dot-1 {
-  animation: pulse-dot 1.4s ease-in-out infinite;
-}
-.animate-pulse-dot-2 {
-  animation: pulse-dot 1.4s ease-in-out 0.2s infinite;
-}
-.animate-pulse-dot-3 {
-  animation: pulse-dot 1.4s ease-in-out 0.4s infinite;
+/* In the base layer so components can opt out with outline-none (e.g. the chat box, which shows
+   focus with its own border). Outside a layer it would beat every utility class. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-foreground);
+    outline-offset: 2px;
+  }
 }

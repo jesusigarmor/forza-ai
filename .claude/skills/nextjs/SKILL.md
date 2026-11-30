@@ -1,4 +1,5 @@
 ---
+
 name: nextjs
 description: Next.js App Router patterns and best practices. Auto-loaded when writing, reviewing, or discussing Next.js code, components, routing, data fetching, or performance optimization.
 ---
@@ -29,19 +30,19 @@ async function Page() {
 
 ```tsx
 // Parallel fetching — not sequential
-const [user, posts] = await Promise.all([getUser(id), getPosts(id)])
+const [user, posts] = await Promise.all([getUser(id), getPosts(id)]);
 ```
 
 ## Routing & File Conventions
 
-| File | Purpose |
-|------|---------|
-| `page.tsx` | Route UI, makes route publicly accessible |
-| `layout.tsx` | Shared UI, persists across navigations |
-| `loading.tsx` | Streaming loading UI (Suspense boundary) |
-| `error.tsx` | Error boundary for the segment |
-| `not-found.tsx` | 404 UI |
-| `route.ts` | API endpoint (Route Handler) |
+| File            | Purpose                                   |
+| --------------- | ----------------------------------------- |
+| `page.tsx`      | Route UI, makes route publicly accessible |
+| `layout.tsx`    | Shared UI, persists across navigations    |
+| `loading.tsx`   | Streaming loading UI (Suspense boundary)  |
+| `error.tsx`     | Error boundary for the segment            |
+| `not-found.tsx` | 404 UI                                    |
+| `route.ts`      | API endpoint (Route Handler)              |
 
 - Use route groups `(groupName)` for shared layouts without affecting URL structure
 - Use parallel routes `@slot` for simultaneous views (modals, dashboards)
@@ -59,12 +60,12 @@ const [user, posts] = await Promise.all([getUser(id), getPosts(id)])
 
 ```tsx
 // Static metadata
-export const metadata: Metadata = { title: '...', description: '...' }
+export const metadata: Metadata = { title: "...", description: "..." };
 
 // Dynamic metadata
 export async function generateMetadata({ params }): Promise<Metadata> {
-  const product = await getProduct(params.id)
-  return { title: product.name }
+  const product = await getProduct(params.id);
+  return { title: product.name };
 }
 ```
 
@@ -77,10 +78,10 @@ export async function generateMetadata({ params }): Promise<Metadata> {
 
 ```tsx
 async function createPost(formData: FormData) {
-  "use server"
-  const title = formData.get('title') as string
-  await db.post.create({ data: { title } })
-  revalidatePath('/posts')
+  "use server";
+  const title = formData.get("title") as string;
+  await db.post.create({ data: { title } });
+  revalidatePath("/posts");
 }
 ```
 

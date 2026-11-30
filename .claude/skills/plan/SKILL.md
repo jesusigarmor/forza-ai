@@ -1,4 +1,5 @@
 ---
+
 name: plan
 description: Create a thorough, structured implementation plan before starting any non-trivial task. Use this skill when asked to plan a feature, architect a solution, or break down a complex task. Produces a clear plan with phases, decisions, trade-offs, and open questions before any code is written.
 disable-model-invocation: true
@@ -14,6 +15,7 @@ Do NOT write any code. Write a plan.
 ## Step 1 — Understand the Codebase
 
 Before planning, explore the relevant parts of the codebase:
+
 - Identify files, modules, and patterns that will be affected
 - Note existing conventions (naming, structure, state management, data fetching)
 - Look for similar features already implemented — reuse patterns, don't reinvent
@@ -22,6 +24,7 @@ Before planning, explore the relevant parts of the codebase:
 ## Step 2 — Clarify the Goal
 
 State in 2-3 sentences:
+
 - What problem does this solve?
 - What does success look like?
 - What is explicitly out of scope?
@@ -31,26 +34,33 @@ State in 2-3 sentences:
 Structure the plan as:
 
 ### Phases
+
 Break the work into sequential phases. Each phase should be independently completable and testable.
 
 For each phase:
+
 - **Goal**: What this phase achieves
 - **Steps**: Ordered list of concrete actions
 - **Output**: What exists when this phase is done
 
 ### Key Decisions
+
 For each significant architectural or design decision:
+
 - **Decision**: What needs to be decided
 - **Options**: 2-3 concrete alternatives with trade-offs
 - **Recommendation**: Which option and why
 
 ### Files to Create / Modify
+
 List every file that will be touched, with a one-line description of the change.
 
 ### Open Questions
+
 List anything that blocks the plan or requires clarification from the user before starting.
 
 ### Risks & Mitigations
+
 List anything that could go wrong and how to handle it.
 
 ## Step 4 — Estimate Complexity

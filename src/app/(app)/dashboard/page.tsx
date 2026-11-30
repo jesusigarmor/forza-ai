@@ -1,235 +1,447 @@
-import { Mountain, Timer, Activity, Route, Footprints, Bike, Waves, Dumbbell } from "lucide-react";
-import { redirect } from "next/navigation";
-import { StatCard } from "@/components/stat-card";
-import { getSession } from "@/lib/auth";
+import { Zap } from "lucide-react";
+import type { Metadata } from "next";
+import { Fragment, Suspense } from "react";
+import { DashboardFilters } from "@/components/dashboard/dashboard-filters";
+import { KpiCard } from "@/components/dashboard/kpi-card";
+import { PageHeader } from "@/components/ui/primitives";
+import { ViewChips } from "@/components/ui/view-chips";
 import {
-  getStravaConnectionByUserId,
-  hasActivities,
-  getActivityStats,
-  getSportBreakdown,
-} from "@/lib/db";
-import { formatDuration } from "@/lib/strava";
-import type { SportBreakdown } from "@/lib/db/activities";
-import type { ReactElement } from "react";
+  buildSummary,
+  compare,
+  type DashboardRange,
+  fitnessTrend,
+  loadRatio,
+  loadTrend,
+  PREVIOUS_PHRASE,
+  RANGE_DAYS,
+  RANGE_PHRASE,
+  RANGE_SHORT,
+  readiness,
+  recoverySignals,
+  type Trend,
+  trainingStatus,
+  trendMeaning,
+  trendSentence,
+} from "@/lib/dashboard";
+import { formatDay, formatHours, type SportKey, sportLabel } from "@/lib/format";
+import { requireUser } from "@/server/auth/session";
+import {
+  getOverviewFacts,
+  getRecentActivities,
+  getToday,
+  getZoneMix,
+  type OverviewFacts,
+} from "@/server/services/dashboard";
+import { getAthleteProfile } from "@/server/services/users";
+import { saveDashboardRange } from "./actions";
+import { CoachCard, CoachCardSkeleton, type TodayLine } from "./coach-card";
+import { DETAILS, Detail, type DetailKey } from "./details";
+import { type DashParams, type DashView, dashHref, NoData, resolveRange, VIEW_LABEL, VIEWS } from "./shared";
+import { HealthTab, TrainingTab } from "./tabs";
+import { TrophiesTab } from "./trophies-tab";
 
-// ── Sport grouping ────────────────────────────────────────────────────────────
+export const metadata: Metadata = { title: "Dashboard" };
 
-const SPORT_GROUP_MAP: Record<string, GroupKey> = {
-  Run: "Run", TrailRun: "Run", Walk: "Run", Hike: "Run",
-  Ride: "Ride", VirtualRide: "Ride", MountainBikeRide: "Ride",
-  Swim: "Swim",
-  WeightTraining: "WeightTraining",
+const hours = (h: number) => formatHours(h * 3600);
+const int = (v: number) => Math.round(v).toString();
+const thousands = (v: number) => Math.round(v).toLocaleString("en-US");
+const r1 = (v: number | null | undefined) => (v == null ? null : Math.round(v * 10) / 10);
+/** A metric for the coach: values, change and a verdict computed here, so the model never does the maths. */
+const metric = (p: { current: number | null; previous: number | null }, t: Trend, better: "up" | "down" | "none") => ({
+  now: r1(p.current),
+  before: r1(p.previous),
+  change: r1(t.delta),
+  verdict:
+    t.delta == null
+      ? "no comparison"
+      : t.direction === "flat"
+        ? "about the same"
+        : better === "none"
+          ? t.direction === "up"
+            ? "more"
+            : "less"
+          : t.tone === "success"
+            ? "better"
+            : "worse",
+});
+
+/** Badge text such as "+3", "−1.2" or "Same"; nothing when there's no previous period. */
+const signed = (trend: Trend, format: (abs: number) => string) =>
+  trend.delta == null
+    ? undefined
+    : trend.direction === "flat"
+      ? "Same"
+      : `${trend.delta > 0 ? "+" : "−"}${format(Math.abs(trend.delta))}`;
+
+/** Which KPI cards each view shows (Trophies has none). */
+const VIEW_CARDS: Record<Exclude<DashView, "trophies">, string[]> = {
+  general: ["sleep", "stress", "bodyBattery", "restingHr", "load", "trainingTime", "vo2", "steps"],
+  training: ["load", "trainingTime", "vo2"],
+  health: ["sleep", "restingHr", "stress", "bodyBattery", "steps"],
 };
 
-const GROUP_ORDER = ["Run", "Ride", "Swim", "WeightTraining"] as const;
-type GroupKey = typeof GROUP_ORDER[number];
-
-interface AggregatedBreakdown {
-  sportType: GroupKey;
-  count: number;
-  totalDistanceKm: number;
-  totalElevationM: number;
-  totalMovingTime: number;
-  avgWatts: number | null;
-  avgCadence: number | null;
-}
-
-function groupBreakdown(rows: SportBreakdown[]): AggregatedBreakdown[] {
-  const acc: Partial<Record<GroupKey, AggregatedBreakdown>> = {};
-
-  for (const row of rows) {
-    const key = SPORT_GROUP_MAP[row.sportType];
-    if (!key) continue;
-
-    if (!acc[key]) {
-      acc[key] = { sportType: key, count: 0, totalDistanceKm: 0, totalElevationM: 0, totalMovingTime: 0, avgWatts: null, avgCadence: null };
-    }
-    const g = acc[key]!;
-    g.count           += row.count;
-    g.totalDistanceKm  = Math.round((g.totalDistanceKm + row.totalDistanceKm) * 100) / 100;
-    g.totalElevationM += row.totalElevationM;
-    g.totalMovingTime += row.totalMovingTime;
-    if (row.avgWatts !== null)   g.avgWatts   = g.avgWatts   === null ? row.avgWatts   : Math.round((g.avgWatts   + row.avgWatts)   / 2);
-    if (row.avgCadence !== null) g.avgCadence = g.avgCadence === null ? row.avgCadence : Math.round((g.avgCadence + row.avgCadence) / 2);
-  }
-
-  return GROUP_ORDER.map(k => acc[k]).filter(Boolean) as AggregatedBreakdown[];
-}
-
-const GROUP_META: Record<GroupKey, { label: string; icon: ReactElement; color: string }> = {
-  Run:            { label: "Run",            icon: <Footprints size={18} />, color: "text-[var(--color-run)]"  },
-  Ride:           { label: "Ride",           icon: <Bike size={18} />,       color: "text-[var(--color-bike)]" },
-  Swim:           { label: "Swim",           icon: <Waves size={18} />,      color: "text-[var(--color-swim)]" },
-  WeightTraining: { label: "Weights",        icon: <Dumbbell size={18} />,   color: "text-purple-400"          },
+const LOAD_SHORT: Record<string, string> = {
+  "Productive range": "Productive",
+  "Below your usual load": "Below usual",
+  "High, watch recovery": "High",
+  "Spike, injury risk": "Spike",
+  "Not enough history": "Building",
 };
 
-function getSportStats(b: AggregatedBreakdown): { label: string; value: string }[] {
-  const dist = { label: "Distance", value: `${b.totalDistanceKm} km` };
-  const time = { label: "Time",     value: formatDuration(b.totalMovingTime) };
-  const elev = { label: "Elevation",value: `${b.totalElevationM} m` };
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<DashParams> }) {
+  const { user } = await requireUser();
+  const sp = await searchParams;
+  const range = await resolveRange(user.id, sp.range);
+  const days = RANGE_DAYS[range];
+  const view: DashView = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as DashView) : "general";
+  const detail = (DETAILS as readonly string[]).includes(sp.detail ?? "") ? (sp.detail as DetailKey) : null;
+  const params: DashParams = { range, view: sp.view, detail: sp.detail, period: sp.period };
 
-  if (b.sportType === "WeightTraining") {
-    return [{ label: "Sessions", value: String(b.count) }, time, elev];
-  }
-
-  if (b.sportType === "Ride") {
-    const power = b.avgWatts ? { label: "Avg Power", value: `${b.avgWatts} W` } : time;
-    return [dist, power, elev];
-  }
-
-  if (b.sportType === "Swim") {
-    const distM = b.totalDistanceKm * 1000;
-    const secPer100 = distM > 0 ? Math.round(b.totalMovingTime / (distM / 100)) : 0;
-    const pace100 = secPer100 > 0
-      ? `${Math.floor(secPer100 / 60)}:${String(secPer100 % 60).padStart(2, "0")} /100m`
-      : "–";
-    return [dist, { label: "Avg Pace", value: pace100 }, time];
-  }
-
-  // Run
-  const secPerKm = b.totalDistanceKm > 0 ? Math.round(b.totalMovingTime / b.totalDistanceKm) : 0;
-  const pace = secPerKm > 0
-    ? `${Math.floor(secPerKm / 60)}:${String(secPerKm % 60).padStart(2, "0")} /km`
-    : "–";
-  return [dist, { label: "Avg Pace", value: pace }, elev];
-}
-
-// ── Strava icon ───────────────────────────────────────────────────────────────
-
-function StravaIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169" />
-    </svg>
-  );
-}
-
-// ── Page ──────────────────────────────────────────────────────────────────────
-
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ connected?: string }>;
-}) {
-  const user = await getSession();
-  if (!user) redirect("/login");
-
-  const connection = await getStravaConnectionByUserId(user.id);
-  const { connected } = await searchParams;
-
-  // ── State 1: No Strava connection ─────────────────────────────────────────
-  if (!connection) {
-    return (
-      <div className="mx-auto max-w-5xl px-6 py-14 pb-28">
-        <h1 className="text-2xl font-semibold">Hey, {user.name.split(" ")[0]}</h1>
-        <div className="mt-16 flex flex-col items-center gap-6 text-center">
-          <div className="w-full max-w-sm rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-10">
-            <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-surface-hover)] text-[var(--color-text-secondary)]">
-              <StravaIcon />
-            </div>
-            <h2 className="text-lg font-semibold">Connect Strava</h2>
-            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-              Link your Strava account to see your training metrics and chat with your AI coach.
-            </p>
-            <a
-              href="/api/auth/strava"
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-[#0A0D0F] transition hover:bg-[var(--color-accent-hover)]"
-            >
-              Connect with Strava
-            </a>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const synced = await hasActivities(user.id);
-
-  // ── State 2: Connected but no activities synced yet ───────────────────────
-  if (!synced) {
-    return (
-      <div className="mx-auto max-w-5xl px-6 py-14 pb-28">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">Hey, {user.name.split(" ")[0]}</h1>
-          {connected === "true" && (
-            <span className="flex items-center gap-1.5 rounded-full border border-green-500/20 bg-green-500/10 px-3 py-1 text-xs text-green-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-              Strava connected
-            </span>
-          )}
-        </div>
-        <div className="mt-16 flex flex-col items-center gap-6 text-center">
-          <div className="w-full max-w-sm rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-10">
-            <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-surface-hover)] text-[var(--color-text-secondary)]">
-              <StravaIcon />
-            </div>
-            <h2 className="text-lg font-semibold">Sync your training data</h2>
-            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-              Import your activities from Strava to see your metrics and unlock AI coaching.
-            </p>
-            <p className="mt-4 text-xs text-[var(--color-text-muted)]">
-              Go to <a href="/connections" className="underline underline-offset-2">Connections</a> to sync your activities.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ── State 3: Activities in DB → show metrics ──────────────────────────────
-  const [stats, rawBreakdown] = await Promise.all([
-    getActivityStats(user.id),
-    getSportBreakdown(user.id),
+  const [facts, today, recent, profile, zones] = await Promise.all([
+    getOverviewFacts(user.id, days),
+    getToday(user.id),
+    getRecentActivities(user.id),
+    getAthleteProfile(user.id),
+    getZoneMix(user.id, days),
   ]);
+  const units = profile?.units ?? "metric";
 
-  const breakdown = groupBreakdown(rawBreakdown);
+  if (!today.sleep && !today.day && recent.length === 0) {
+    return (
+      <>
+        <PageHeader trail={["Dashboard"]} />
+        <div className="w-full px-4 py-6 lg:px-6">
+          <NoData firstName={user.name.split(" ")[0]} />
+        </div>
+      </>
+    );
+  }
+
+  const k = kpis(facts, range);
+  const todayLine: TodayLine = {
+    verdict: readiness(today.hrv?.status ?? null, today.sleep?.score ?? null),
+    sleepText: today.sleep?.sleepS ? `slept ${formatHours(today.sleep.sleepS)}` : undefined,
+    hrvText: today.hrv?.value
+      ? `HRV ${today.hrv.value} ms${today.hrv.status ? ` (${today.hrv.status.toLowerCase()})` : ""}`
+      : undefined,
+  };
+
+  // Numbers the coach summarizes (no names or free text: only metrics).
+  // The coach's verdict is computed here; the model explains it and plans the next days.
+  const signals = recoverySignals({
+    hrvNights: facts.hrv.nights,
+    hrvNightsBelow: facts.hrv.nightsBelow,
+    restingHrDelta: k.restingHr.delta,
+    sleepScoreDelta: k.sleepScore.delta,
+    stressDelta: k.stress.delta,
+    bodyBatteryDelta: k.bodyBattery.delta,
+    sleepHours: facts.sleep.hours.current,
+  });
+  const fitness = fitnessTrend(facts.load.chronicNow, facts.load.chronicBefore);
+  const status = trainingStatus({ ratio: k.ratio.ratio, fitness, warnings: signals.warnings });
+  const zoneShare = (z: typeof zones, from: number, to: number, key: "current" | "previous") =>
+    r1(z.slice(from, to + 1).reduce((sum, x) => sum + x[key], 0));
+
+  // Numbers the coach works from (no activity names or free text: only metrics).
+  const coachInputs = {
+    today: new Date().toISOString().slice(0, 10),
+    period: RANGE_PHRASE[range],
+    compared_with: PREVIOUS_PHRASE[range],
+    training_status: { status: status.label, reasons: status.reasons },
+    load: {
+      ratio_last_7_days_vs_usual_week: r1(k.ratio.ratio),
+      state: k.ratio.band,
+      productive_range: "0.8–1.3",
+      load_trend_over_period: k.trend.label,
+      fitness_trend_28_day_load: fitness,
+      last_7_days_load: Math.round(facts.load.acuteNow),
+      usual_week_load: Math.round(facts.load.chronicNow / 4),
+    },
+    volume: {
+      hours_per_week: metric({ current: k.totalNow, previous: k.totalBefore }, k.trainingTime, "none"),
+      by_sport: Object.fromEntries(
+        facts.training
+          .filter((t) => t.perWeek.current > 0 || t.perWeek.previous > 0)
+          .map((t) => [
+            t.sport,
+            {
+              hours_per_week: { now: r1(t.perWeek.current), before: r1(t.perWeek.previous) },
+              sessions: { now: t.sessions.current, before: t.sessions.previous },
+              typical_session_min: t.typicalMin == null ? null : Math.round(t.typicalMin),
+              longest_session_min: t.longestMin == null ? null : Math.round(t.longestMin),
+            },
+          ]),
+      ),
+    },
+    intensity: {
+      easy_share_pct_z1_z2: { now: zoneShare(zones, 0, 1, "current"), before: zoneShare(zones, 0, 1, "previous") },
+      hard_share_pct_z4_z5: { now: zoneShare(zones, 3, 4, "current"), before: zoneShare(zones, 3, 4, "previous") },
+    },
+    last_7_days: { sessions: facts.lastWeek.sessions, rest_days: facts.lastWeek.restDays },
+    fitness: { vo2max: metric({ current: k.vo2Latest, previous: k.vo2Before }, k.vo2, "up") },
+    recovery: {
+      warnings: signals.warnings,
+      notes: signals.notes,
+      today: {
+        verdict: todayLine.verdict.label,
+        slept_hours_last_night: r1(today.sleep?.sleepS ? today.sleep.sleepS / 3600 : null),
+        hrv_status: today.hrv?.status ?? null,
+      },
+      hrv_avg_ms: r1(facts.hrv.avg),
+      resting_hr: metric(facts.recovery.restingHr, k.restingHr, "down"),
+      sleep_score: metric(facts.sleep.score, k.sleepScore, "up"),
+      sleep_hours: metric(facts.sleep.hours, k.sleepHours, "up"),
+      stress: metric(facts.recovery.stress, k.stress, "down"),
+      body_battery_high: metric(facts.recovery.bodyBattery, k.bodyBattery, "up"),
+    },
+  };
+  const fallback = buildSummary({
+    rangeLabel: RANGE_PHRASE[range],
+    weeklyHours: k.totalNow,
+    topSport: k.topSport,
+    loadBand: k.ratio.band,
+    loadTrend: k.trend.label,
+    sleepHours: facts.sleep.hours.current,
+    sleepScore: facts.sleep.score.current,
+    sleepScoreDelta: k.sleepScore.delta,
+    restingHr: facts.recovery.restingHr.current,
+    restingHrTrend: k.restingHr.direction,
+  });
+
+  // Clicking an open card closes its panel.
+  const href = (key: DetailKey) => dashHref(params, { detail: detail === key ? null : key });
+  const sentence = (t: Trend, f: (abs: number) => string) => trendSentence(t, f(Math.abs(t.delta ?? 0)), range);
+  const vo2Sentence =
+    k.vo2.delta == null
+      ? "Nothing to compare with yet"
+      : k.vo2.direction === "flat"
+        ? `Same as before the ${RANGE_PHRASE[range]}`
+        : `${k.vo2.direction === "up" ? "Up" : "Down"} ${Math.abs(k.vo2.delta).toFixed(1)} since before the ${RANGE_PHRASE[range]}`;
+
+  // KPI cards by metric; each view shows its own set.
+  const cards: Record<string, React.ReactNode> = {
+    sleep: (
+      <KpiCard
+        href={href("sleep")}
+        active={detail === "sleep"}
+        title="Sleep score"
+        help="Average nightly sleep score (0–100, 80+ is good). Next to it, the average time asleep."
+        value={facts.sleep.score.current != null ? int(facts.sleep.score.current) : "—"}
+        suffix={facts.sleep.hours.current != null ? `· ${hours(facts.sleep.hours.current)} a night` : undefined}
+        badge={signed(k.sleepScore, int)}
+        trend={k.sleepScore}
+        sentence={sentence(k.sleepScore, int)}
+        meaning={trendMeaning("sleep", k.sleepScore)}
+      />
+    ),
+    stress: (
+      <KpiCard
+        href={href("stress")}
+        active={detail === "stress"}
+        title="Stress"
+        help="Average daily stress (0–100). Lower is calmer; training counts as stress too."
+        value={facts.recovery.stress.current != null ? int(facts.recovery.stress.current) : "—"}
+        suffix="avg / day"
+        badge={signed(k.stress, int)}
+        trend={k.stress}
+        sentence={sentence(k.stress, int)}
+        meaning={trendMeaning("stress", k.stress)}
+      />
+    ),
+    bodyBattery: (
+      <KpiCard
+        href={href("bodyBattery")}
+        active={detail === "bodyBattery"}
+        title="Body Battery"
+        help="Average daily high of Body Battery (0–100 energy reserve), usually reached right after sleep."
+        value={facts.recovery.bodyBattery.current != null ? int(facts.recovery.bodyBattery.current) : "—"}
+        suffix="avg high"
+        badge={signed(k.bodyBattery, int)}
+        trend={k.bodyBattery}
+        sentence={sentence(k.bodyBattery, int)}
+        meaning={trendMeaning("bodyBattery", k.bodyBattery)}
+      />
+    ),
+    restingHr: (
+      <KpiCard
+        href={href("restingHr")}
+        active={detail === "restingHr"}
+        title="Resting heart rate"
+        help="Average resting heart rate. Lower usually means fitter and better rested."
+        value={facts.recovery.restingHr.current != null ? facts.recovery.restingHr.current.toFixed(1) : "—"}
+        suffix="bpm"
+        badge={signed(k.restingHr, (v) => v.toFixed(1))}
+        trend={k.restingHr}
+        sentence={sentence(k.restingHr, (v) => `${v.toFixed(1)} bpm`)}
+        meaning={trendMeaning("restingHr", k.restingHr)}
+      />
+    ),
+    load: (
+      <KpiCard
+        href={href("load")}
+        active={detail === "load"}
+        title="Training load"
+        help="Your last 7 days compared with your usual week (28-day average). 0.8–1.3 builds fitness safely; above 1.5 is a spike."
+        value={LOAD_SHORT[k.ratio.band] ?? k.ratio.band}
+        badge={k.ratio.ratio == null ? undefined : `Ratio ${k.ratio.ratio.toFixed(2)}`}
+        trend={{ delta: 0, direction: k.trend.direction, tone: k.ratio.tone }}
+        sentence={`${k.trend.label} over the ${RANGE_PHRASE[range]}`}
+        meaning={k.ratio.band}
+      />
+    ),
+    trainingTime: (
+      <KpiCard
+        href={href("trainingTime")}
+        active={detail === "trainingTime"}
+        title="Training time"
+        help="Average hours of training per week, all sports."
+        value={hours(k.totalNow)}
+        suffix="/ week"
+        badge={signed(k.trainingTime, hours)}
+        trend={k.trainingTime}
+        sentence={sentence(k.trainingTime, hours)}
+        meaning={
+          k.topSport ? `Mostly ${sportLabel[k.topSport].toLowerCase()}` : trendMeaning("trainingTime", k.trainingTime)
+        }
+      />
+    ),
+    vo2: (
+      <KpiCard
+        href={href("vo2")}
+        active={detail === "vo2"}
+        title="VO2 max"
+        help="Garmin's estimate of aerobic fitness (ml/kg/min). It's measured occasionally, so this compares your latest value with the last one before the period."
+        value={k.vo2Latest != null ? k.vo2Latest.toFixed(1) : "—"}
+        suffix="ml/kg/min"
+        badge={signed(k.vo2, (v) => v.toFixed(1))}
+        trend={k.vo2}
+        sentence={vo2Sentence}
+        meaning={k.vo2LastDay ? `Last estimate ${formatDay(k.vo2LastDay)}` : trendMeaning("vo2", k.vo2)}
+      />
+    ),
+    steps: (
+      <KpiCard
+        href={href("steps")}
+        active={detail === "steps"}
+        title="Steps"
+        help="Average steps per day."
+        value={facts.steps.avg.current != null ? thousands(facts.steps.avg.current) : "—"}
+        suffix="/ day"
+        badge={signed(k.steps, thousands)}
+        trend={k.steps}
+        sentence={sentence(k.steps, thousands)}
+        meaning={trendMeaning("steps", k.steps)}
+      />
+    ),
+  };
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10 pb-28 animate-page-enter">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">analyze.</h1>
-      </div>
+    <>
+      <PageHeader
+        trail={["Dashboard"]}
+        nav={
+          <ViewChips
+            label="Dashboard sections"
+            current={view}
+            scroll={false}
+            groups={[
+              {
+                views: VIEWS.map((v) => ({
+                  key: v,
+                  label: VIEW_LABEL[v],
+                  // Trophies get a blue lightning bolt (the palette's highlight): achievements stand out.
+                  icon:
+                    v === "trophies" ? <Zap className="size-3.5 fill-info text-info" aria-hidden="true" /> : undefined,
+                  href: dashHref(params, { view: v === "general" ? null : v }),
+                  detail: v === "trophies" ? (sp.period === "year" ? "This year" : "All time") : RANGE_SHORT[range],
+                })),
+              },
+            ]}
+          />
+        }
+        actions={
+          <DashboardFilters
+            view={view}
+            range={range}
+            period={sp.period === "year" ? "year" : "all"}
+            onSaveRange={saveDashboardRange}
+          />
+        }
+      />
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 lg:px-6">
+          {view === "general" && (
+            <Suspense key={range} fallback={<CoachCardSkeleton range={range} today={todayLine} status={status} />}>
+              <CoachCard
+                userId={user.id}
+                range={range}
+                inputs={coachInputs}
+                fallback={fallback}
+                today={todayLine}
+                status={status}
+                budgetExempt={user.role === "admin"}
+              />
+            </Suspense>
+          )}
 
-      {/* Stat cards */}
-      <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Total Distance" value={`${stats.totalDistanceKm.toLocaleString()} km`} icon={<Route size={18} />} />
-        <StatCard label="Elevation"      value={`${stats.totalElevationM.toLocaleString()} m`}  icon={<Mountain size={18} />} />
-        <StatCard label="Activities"     value={String(stats.totalActivities)}                  icon={<Activity size={18} />} />
-        <StatCard label="Total Time"     value={`${stats.totalTimeHours} hrs`}                  icon={<Timer size={18} />} />
-      </div>
+          {view !== "trophies" && (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4">
+              {VIEW_CARDS[view].map((key) => (
+                <Fragment key={key}>{cards[key]}</Fragment>
+              ))}
+            </div>
+          )}
 
-      {/* Sport breakdown cards */}
-      {breakdown.length > 0 && (
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          {breakdown.map((b) => {
-            const meta  = GROUP_META[b.sportType];
-            const bStats = getSportStats(b);
-            return (
-              <div
-                key={b.sportType}
-                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
-              >
-                <div className="mb-3 flex items-center gap-2">
-                  <span className={meta.color}>{meta.icon}</span>
-                  <span className="text-sm font-semibold">{meta.label}</span>
-                  <span className="ml-auto text-xs text-[var(--color-text-muted)]">
-                    {b.count} activities
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {bStats.map((s) => (
-                    <div key={s.label}>
-                      <p className="text-xs text-[var(--color-text-muted)]">{s.label}</p>
-                      <p className="text-sm font-medium tabular-nums">{s.value}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
+          {view === "health" && <HealthTab userId={user.id} days={days} range={range} params={params} />}
+          {view === "training" && (
+            <TrainingTab userId={user.id} days={days} range={range} params={params} facts={facts} />
+          )}
+          {view === "trophies" && <TrophiesTab userId={user.id} params={params} units={units} />}
         </div>
-      )}
-    </div>
+
+        {detail && (
+          <Detail
+            detail={detail}
+            userId={user.id}
+            days={days}
+            range={range}
+            facts={facts}
+            closeHref={dashHref(params, { detail: null })}
+          />
+        )}
+      </div>
+    </>
   );
+}
+
+/** Trends for every KPI: this period vs the previous one of the same length. */
+function kpis(facts: OverviewFacts, range: DashboardRange) {
+  const days = RANGE_DAYS[range];
+  const periodStart = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const vo2Points = facts.vo2.series.filter((p) => p.value != null);
+  const vo2Latest = vo2Points.at(-1)?.value ?? null;
+  const vo2Before = vo2Points.filter((p) => p.day < periodStart).at(-1)?.value ?? null;
+
+  const totalNow = facts.training.reduce((sum, s) => sum + s.perWeek.current, 0);
+  const totalBefore = facts.training.reduce((sum, s) => sum + s.perWeek.previous, 0);
+  const top = [...facts.training].sort((a, b) => b.perWeek.current - a.perWeek.current)[0];
+
+  return {
+    sleepScore: compare(facts.sleep.score.current, facts.sleep.score.previous, "up", 0.5),
+    sleepHours: compare(facts.sleep.hours.current, facts.sleep.hours.previous, "up", 1 / 12),
+    stress: compare(facts.recovery.stress.current, facts.recovery.stress.previous, "down", 0.5),
+    bodyBattery: compare(facts.recovery.bodyBattery.current, facts.recovery.bodyBattery.previous, "up", 0.5),
+    restingHr: compare(facts.recovery.restingHr.current, facts.recovery.restingHr.previous, "down", 0.4),
+    steps: compare(facts.steps.avg.current, facts.steps.avg.previous, "up", 100),
+    trainingTime: compare(totalNow, totalBefore, "none", 0.25),
+    vo2: compare(vo2Latest, vo2Before, "up", 0.05),
+    vo2Latest,
+    vo2Before,
+    vo2LastDay: vo2Points.at(-1)?.day ?? null,
+    totalNow,
+    totalBefore,
+    topSport: top && top.perWeek.current > 0 ? (top.sport as SportKey) : null,
+    ratio: loadRatio(facts.load.acuteNow, facts.load.chronicNow),
+    trend: loadTrend(facts.load.acuteNow, facts.load.acuteBefore),
+  };
 }

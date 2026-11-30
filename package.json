@@ -6,31 +6,79 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "check:services": "node scripts/check-services.mjs",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "depcheck": "depcruise src",
+    "check": "npm run lint && npm run typecheck && npm run depcheck",
+    "db:studio": "drizzle-kit studio",
+    "seed:admin": "tsx scripts/seed-admin.ts",
+    "prepare": "husky",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "garmin:types": "openapi-typescript src/server/connectors/garmin/openapi.json -o src/server/connectors/garmin/api-types.d.ts",
+    "garmin:probe": "tsx scripts/garmin-probe.ts"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.2",
-    "bcryptjs": "^3.0.3",
-    "chromadb": "^3.4.3",
+    "@ai-sdk/langchain": "2.0.334",
+    "@ai-sdk/react": "3.0.329",
+    "@anthropic-ai/sdk": "1.7.0",
+    "@better-auth/mcp": "1.7.27",
+    "@langchain/anthropic": "1.6.2",
+    "@langchain/core": "1.3.6",
+    "@langchain/langgraph": "1.7.2",
+    "@langchain/ollama": "1.3.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@upstash/qstash": "^2.12.2",
+    "ai": "6.0.326",
+    "better-auth": "^1.7.27",
     "drizzle-orm": "^0.45.2",
+    "langchain": "1.6.3",
+    "mcp-handler": "2.3.1",
     "next": "^16.1.6",
-    "ollama": "^0.6.3",
+    "pg": "^8.23.1",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "react-dom": "^19.2.4",
+    "react-markdown": "10.1.0",
+    "recharts": "^3.10.1",
+    "remark-gfm": "4.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
     "@tailwindcss/postcss": "^4.2.1",
-    "@types/bcryptjs": "^3.0.0",
     "@types/node": "^25.3.3",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "dependency-cruiser": "^18.9.0",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.10",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.2",
     "lucide-react": "^0.577.0",
+    "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.8",
     "tailwindcss": "^4.2.1",
-    "typescript": "^5.9.3"
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "sharp": true,
+    "fsevents@2.3.3": true
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,cjs,mjs,json,css}": "biome check --write --no-errors-on-unmatched"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

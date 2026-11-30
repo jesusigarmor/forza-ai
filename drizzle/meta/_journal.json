@@ -15,6 +15,83 @@
       "when": 1776147112338,
       "tag": "0001_add_extended_activity_data",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795497355947,
+      "tag": "0002_drop_legacy_strava_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795497381461,
+      "tag": "0003_auth_and_core_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795499337053,
+      "tag": "0004_connection_account_and_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795500011841,
+      "tag": "0005_garmin_data_and_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795500888788,
+      "tag": "0006_user_view_pref",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795502541454,
+      "tag": "0007_activity_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795504452564,
+      "tag": "0008_coach",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795506003383,
+      "tag": "0009_coach_training",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795511630838,
+      "tag": "0010_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795520555464,
+      "tag": "0011_oauth_mcp",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795591051987,
+      "tag": "0012_plans",
+      "breakpoints": true
     }
   ]
 }

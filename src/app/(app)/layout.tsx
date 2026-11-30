@@ -1,18 +1,18 @@
-import { redirect } from 'next/navigation';
-import { FloatingNav } from '@/components/floating-nav';
-import { getSession } from '@/lib/auth';
-import { getStravaConnectionByUserId } from '@/lib/db';
+import { Sidebar } from "@/components/shell/sidebar";
+import { requireUser } from "@/server/auth/session";
+import { getConnectionSummary } from "@/server/services/connections";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await getSession();
-  if (!user) redirect('/login');
-
-  const connection = await getStravaConnectionByUserId(user.id);
-
+  const { user } = await requireUser();
+  const connection = await getConnectionSummary(user.id);
   return (
-    <div className="min-h-screen">
-      <FloatingNav stravaConnected={!!connection} />
-      <main>{children}</main>
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <Sidebar
+        mode="app"
+        connection={connection}
+        user={{ name: user.name, email: user.email, image: user.image, role: user.role }}
+      />
+      <main className="flex min-w-0 flex-1 flex-col">{children}</main>
     </div>
   );
 }
